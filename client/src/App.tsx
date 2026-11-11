@@ -1,41 +1,47 @@
-import { useState } from 'react';
-import Uploader from './components/Uploader';
-/* import KnowledgeGraph from './components/KnowledgeGraph';
- */
+import { useState } from "react";
+import KnowledgeGraph from "./components/KnowledgeGraph";
+import { RobotIcon } from "./assets/robot-solid";
+import { InteractiveChat } from "./screens/InteractiveChat";
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'upload' | 'graph'>('upload');
+  const [activeTab, setActiveTab] = useState("");
+
+  const tabs = [
+    { id: "upload", label: "Analisar Artigos" },
+    { id: "graph", label: "Visualizar Grafos" },
+  ];
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col">
-      {/* Header */}
-      <header className="border-b border-slate-800 px-6 py-4 flex justify-between items-center">
-        <h1 className="text-xl font-bold bg-gradient-to-r from-violet-400 to-indigo-400 bg-clip-text text-transparent">
-          Nekolabs
-        </h1>
-        <div className="flex gap-2">
-          <button
-            onClick={() => setActiveTab('upload')}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
-              activeTab === 'upload' ? 'bg-violet-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'
-            }`}
-          >
-            Analisar Artigos
-          </button>
-          <button
-            onClick={() => setActiveTab('graph')}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
-              activeTab === 'graph' ? 'bg-violet-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'
-            }`}
-          >
-            Visualizar Grafos
-          </button>
-        </div>
+    <div className="h-dvh flex flex-col overflow-hidden bg-mood-green">
+      <header className="shrink-0 border-b border-borders bg-container-bg px-6 py-4 flex justify-between items-center">
+        <RobotIcon size={40} color="#fafafa" />
       </header>
 
-      {/* Main Content Area */}
-      <main className="flex-1 p-6 max-w-7xl mx-auto w-full">
-        {activeTab === 'upload' ? <Uploader /> : <></>}
-      </main>
+      <div className="flex flex-1 min-h-0">
+        <aside className="w-64 shrink-0 bg-container-bg border-r border-borders p-4 overflow-y-auto">
+          <div className="flex flex-col gap-2">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={activeTab === tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-4 py-2 rounded-lg text-sm font-medium text-left transition ${
+                  activeTab === tab.id
+                    ? "bg-interactive-idle text-white"
+                    : "bg-slate-800 text-slate-400 hover:text-white"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </aside>
+
+        <main className="flex flex-col grow min-h-0 items-center overflow-y-auto p-6">
+            {activeTab === "upload" ? <InteractiveChat /> : <KnowledgeGraph />}
+        </main>
+      </div>
     </div>
   );
 }

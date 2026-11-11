@@ -13,7 +13,9 @@ Não. Você pode usar o produto por meio da instalação do aplicativo (presente
 ## Referências usadas para realização do projeto
 
 [1] Extract Metadata PDF in Python. Disponível em: https://thepythoncode.com/article/extract-pdf-metadata-in-python. Acesso em: 9 de nov 2026.
+
 [2] Qwen AI Prompting Cheat Sheet. Disponível em: https://1337skills.com/cheatsheets/qwen-prompting/. Acesso em: 10 nov 2026.
+
 [3] Tipos de revisão de literatura. Disponível em: https://www.ip.usp.br/site/biblioteca/revisao-de-literatura/. Acesso em 10 nov 2026.
 
 **Nota**: Esse trabalho tem auxílio de Inteligencia Artificial, Gemini e Maritaca SabIA-5, para otimização de partes do código, apoio e revisão de prompts para eficácia do projeto e auxílio em teste automatizado na parte da API da aplicação.

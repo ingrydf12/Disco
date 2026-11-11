@@ -35,7 +35,7 @@ export default function KnowledgeGraph() {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center h-[500px] text-slate-400">
+      <div className="flex justify-center items-center h-125 text-slate-400">
         Carregando conexões da literatura...
       </div>
     );
@@ -51,7 +51,7 @@ export default function KnowledgeGraph() {
 
   if (graphData.nodes.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-[500px] border border-slate-800 rounded-xl bg-slate-950 text-slate-400 p-6 text-center">
+      <div className="flex flex-col items-center justify-center h-125 border border-slate-800 rounded-xl bg-slate-950 text-slate-400 p-6 text-center">
         <p className="text-lg font-medium text-slate-300">Nenhum artigo processado ainda.</p>
         <p className="text-sm mt-1">Faça o upload de PDFs na aba de análise para construir o grafo automaticamente.</p>
       </div>
@@ -59,7 +59,7 @@ export default function KnowledgeGraph() {
   }
 
   return (
-    <div className="flex h-[650px] border border-slate-800 rounded-xl overflow-hidden bg-slate-950 relative shadow-2xl">
+    <div className="flex size-full border border-slate-800 rounded-xl overflow-hidden relative">
       {/* Canvas Principal do Grafo */}
       <div className="flex-1 relative cursor-grab active:cursor-grabbing">
         <ForceGraph2D
@@ -77,10 +77,10 @@ export default function KnowledgeGraph() {
         {/* Legenda Flutuante */}
         <div className="absolute top-4 left-4 bg-slate-900/80 backdrop-blur border border-slate-800 p-3 rounded-lg text-xs space-y-1.5 pointer-events-none">
           <div className="font-semibold text-slate-300 mb-1">Legenda do Grafo</div>
-          <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-violet-500 inline-block"></span> Artigo Analisado</div>
-          <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-blue-500 inline-block"></span> Dataset / Base</div>
-          <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Metodologia</div>
-          <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Referência Base</div>
+          <div className="flex items-center gap-2  text-slate-300"><span className="w-3 h-3 rounded-full bg-violet-500 inline-block"></span> Artigo Analisado</div>
+          <div className="flex items-center gap-2  text-slate-300"><span className="w-3 h-3 rounded-full bg-blue-500 inline-block"></span> Dataset / Base</div>
+          <div className="flex items-center gap-2  text-slate-300" ><span className="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Metodologia</div>
+          <div className="flex items-center gap-2  text-slate-300" ><span className="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Referência Base</div>
         </div>
       </div>
 
