@@ -544,7 +544,7 @@ function FileUpload(props: FileUploadProps) {
                   fileType.startsWith(type.replace("/*", "/"))),
             )
           ) {
-            rejectionMessage = "File type not accepted";
+            rejectionMessage = "Tipo de arquivo não suportado";
             propsRef.current.onFileReject?.(file, rejectionMessage);
             rejected = true;
             invalid = true;
@@ -552,7 +552,7 @@ function FileUpload(props: FileUploadProps) {
         }
 
         if (maxSize && file.size > maxSize) {
-          rejectionMessage = "File too large";
+          rejectionMessage = "Arquivo pesado";
           propsRef.current.onFileReject?.(file, rejectionMessage);
           rejected = true;
           invalid = true;
@@ -863,7 +863,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
       dir: context.dir,
       tabIndex: context.disabled ? undefined : 0,
       className: cn(
-        "relative flex flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed p-4 transition-colors outline-none select-none hover:bg-accent/30 focus-visible:border-ring/50 data-dragging:border-primary/30 data-dragging:bg-accent/30 data-invalid:border-destructive data-invalid:ring-destructive/20 data-disabled:pointer-events-none",
+        "relative flex flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-cool-white border-dashed hover:bg-hover-container p-4 transition-colors outline-none select-none hover:bg-accent/30 focus-visible:border-ring/50 data-dragging:border-primary/30 data-dragging:bg-accent/30 data-invalid:border-destructive data-invalid:ring-destructive/20 data-disabled:pointer-events-none",
         className,
       ),
       onClick,
@@ -1128,7 +1128,7 @@ function FileUploadItemPreview(props: FileUploadItemPreviewProps) {
       {
         "aria-labelledby": itemContext.nameId,
         className: cn(
-          "relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded border bg-accent/50 [&>svg]:size-10",
+          "relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded bg-accent/50 [&>svg]:size-10",
           className,
         ),
         children: itemContext.fileState ? (

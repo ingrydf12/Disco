@@ -98,11 +98,12 @@ async def get_knowledge_graph():
 
     for paper in PROCESSED_PAPERS_DB:
         paper_id = paper["id"]
+        paper_author=paper["author"]
         data = paper["data"]
         paper_title = data.get("title") or paper_id
 
         # 1. Add Paper Node
-        nodes_map[paper_id] = GraphNode(id=paper_id, name=paper_title, group="paper")
+        nodes_map[paper_id] = GraphNode(id=paper_id, name=paper_title, group="paper", author=paper_author)
 
         # 2. Add Dataset Nodes & Links
         for dataset in data.get("datasets_used", []):
