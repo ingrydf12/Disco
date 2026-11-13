@@ -1,6 +1,7 @@
 import type { PaperAnalysis } from "@/types/PaperAnalysis.types";
 import type { ReviewType } from "@/types/LiteratureReviewType.types";
 import type { StreamEvent } from "@/types/SystemStreamEvents.types";
+import { apiFetch } from "./api";
 
 const SSE_DATA_PREFIX = "data: ";
 
@@ -31,15 +32,12 @@ export async function extractPaperWithStream({
   formData.append("file", file);
   formData.append("review_type", reviewType);
 
-  const response = await fetch(
-    `${import.meta.env.VITE_API_LOCAL_ENV}/extract`,
-    {
-      method: "POST",
-      body: formData,
-      signal,
-      headers: { Accept: "text/event-stream" },
-    },
-  );
+  const response = await apiFetch("/extract", {
+    method: "POST",
+    body: formData,
+    signal,
+    headers: { Accept: "text/event-stream" },
+  });
 
   if (!response.ok || !response.body) {
     throw new Error(`Server error: ${response.status}`);
@@ -83,11 +81,9 @@ export async function extractPaperWithStream({
       }
     }
   } finally {
-    if (!streamCompleted || signal?.aborted) {
-      await reader.cancel().catch(() => {});
-    } else {
-      await reader.cancel().catch(() => {});
-    }
+    try {
+      await reader.cancel();
+    } catch {}
     reader.releaseLock();
   }
 
