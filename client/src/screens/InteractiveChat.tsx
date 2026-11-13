@@ -53,11 +53,11 @@ export const InteractiveChat = () => {
   const canSubmit = files.length > 0 && !loading;
 
   return (
-    <div className="flex size-full flex-col gap-5 items-center justify-center">
+    <div className="flex size-full max-w-2xl flex-col gap-5 items-center justify-center">
       <FileUpload
         maxFiles={1}
         maxSize={5 * 1024 * 1024}
-        className="w-full text-cool-white max-w-xl gap-5 transition-colors hover:cursor-pointer"
+        className="w-full text-cool-white gap-5 transition-colors hover:cursor-pointer"
         value={files}
         onValueChange={handleFilesChange}
         onFileReject={onFileReject}
@@ -133,23 +133,17 @@ export const InteractiveChat = () => {
             </button>
           </div>
         )}
-
-        {error && (
-          <div role="alert" className="p-3 rounded-lg bg-error text-sm">
-            <strong>{error.title}:</strong> {error.description}
-          </div>
-        )}
       </div>
 
       <button
         onClick={loading ? cancel : handleRunExtraction}
         disabled={!canSubmit && !loading}
-        className="w-full max-w-xl py-2 bg-interactive-idle text-white rounded-lg hover:cursor-pointer font-medium disabled:opacity-50"
+        className="w-full py-2 bg-interactive-idle text-carbon-black rounded-lg hover:cursor-pointer font-medium disabled:opacity-50"
       >
-        {loading ? status || "Em processamento..." : "Analisar artigo"}
+        {loading ? "Em processamento..." : "Analisar artigo"}
       </button>
 
-      <div aria-live="polite" className="w-full max-w-xl">
+      <div aria-live="polite" className="w-full">
         {error && (
           <div role="alert" className="p-3 rounded-lg bg-error text-sm">
             <strong>{error.title}:</strong> {error.description}
@@ -157,8 +151,16 @@ export const InteractiveChat = () => {
         )}
       </div>
 
+      <div aria-live="polite" className="w-full">
+        {status && (
+          <div role="progressbar" className="p-3 rounded-lg bg-white text-sm">
+            <strong>Status:</strong> {status}
+          </div>
+        )}
+      </div>
+
       {result && (
-        <div className="w-full max-w-xl p-4 rounded-lg bg-chinese-black text-soft-white space-y-2">
+        <div className="w-full p-4 rounded-lg bg-chinese-black text-soft-white space-y-2">
           <FaRobot />
 
           {/* todo: update  to get more fields  */}

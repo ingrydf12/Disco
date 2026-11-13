@@ -145,14 +145,14 @@ export default function KnowledgeGraph() {
 
   if (loading)
     return (
-      <div className="flex justify-center items-center h-125 text-slate-400">
+      <div className="flex justify-center items-center h-fit text-slate-400">
         Carregando conexões da literatura...
       </div>
     );
   if (error)
     return (
-      <div className="p-4 border bg-error text-carbon-black rounded-xl text-center">
-        Erro ao carregar o grafo: {error}
+      <div className="p-4 border bg-error text-carbon-black h-fit rounded-xl text-center">
+        <strong>Erro ao carregar o grafo:</strong> {error}
       </div>
     );
 
@@ -170,10 +170,10 @@ export default function KnowledgeGraph() {
     );
 
   return (
-    <div className="flex w-full h-full rounded-xl overflow-hidden relative">
+    <div className="flex size-full min-h-0 min-w-0 rounded-xl relative">
       <div
         ref={containerRef}
-        className="flex-1 relative cursor-grab active:cursor-grabbing"
+        className="grow size-full min-h-0 min-w-0 relative cursor-grab active:cursor-grabbing"
       >
         <ForceGraph2D
           ref={fgRef}
@@ -198,21 +198,21 @@ export default function KnowledgeGraph() {
         />
 
         {hoveredNode && !selectedNode && (
-          <div className="absolute bottom-4 left-4 bg-chinese-black rounded-lg p-3 text-xs text-slate-200 shadow-xl pointer-events-none max-w-xs">
-            <div className="font-semibold text-white mb-1">
+          <div className="absolute bottom-[10%] left-4 bg-chinese-black rounded-lg p-3 text-slate-200 shadow-xs pointer-events-none">
+            <div className="font-semibold text-white text-md mb-1">
               {hoveredNode.name}
             </div>
-            <div className="uppercase tracking-wider text-xs text-slate-400">
+            <div className="uppercase tracking-wider text-xs text-slate-200">
               <strong>Tipo:</strong> {hoveredNode.group}
             </div>
-            <div className="font-mono text-xs text-slate-500 mt-1 truncate">
+            <div className="font-mono text-xs text-slate-400 mt-1 truncate">
               ID: {hoveredNode.id}
             </div>
           </div>
         )}
 
-        <div className="absolute top-4 left-4 flex flex-col gap-3 z-10">
-          <div className="bg-chinese-black/60 p-3 rounded-lg text-sm space-y-1.5 pointer-events-none">
+        <div className="absolute top-4 left-4 rounded-lg flex flex-col z-10">
+          <div className="bg-chinese-black/60 p-3 text-sm space-y-1.5 pointer-events-none">
             <div className="font-semibold text-slate-300 mb-1">Legenda</div>
             <div className="flex items-center gap-2 text-slate-300">
               <span className="w-3 h-3 rounded-full bg-violet-500 inline-block" />
@@ -232,7 +232,7 @@ export default function KnowledgeGraph() {
             </div>
           </div>
 
-          <div className="bg-chinese-black/60 p-3 rounded-md text-sm space-y-1.5">
+          <div className="bg-chinese-black/60 p-3 text-sm space-y-1.5">
             <div className="font-semibold text-cool-white mb-1">Filtrar</div>
             {FILTER_TYPES.map((type) => (
               <label
@@ -260,7 +260,7 @@ export default function KnowledgeGraph() {
       </div>
 
       {selectedNode && (
-        <div className="absolute right-4 gap-3 z-10 w-fit bg-mood-green p-6 flex flex-col justify-between shadow-xl animate-in slide-in-from-right duration-200 overflow-y-auto rounded-xl">
+        <div className="absolute gap-3 z-10 w-fit bg-mood-green p-6 flex flex-col justify-between shadow-xl animate-in slide-in-from-right duration-200 overflow-y-auto rounded-xl">
           <div>
             <div className="flex justify-between items-center mb-4">
               <span className="text-xs uppercase tracking-wider px-2.5 py-1 rounded-full bg-bone/50 text-bone font-bold">

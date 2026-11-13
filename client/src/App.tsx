@@ -17,7 +17,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-vampire-black">
+    <div className="flex flex-col w-full h-screen max-h-dvh overflow-hidden bg-vampire-black">
       <header className="shrink-0 border-b border-platinum/40 bg-vampire-black px-3 sm:px-6 py-3 sm:py-4 flex justify-between items-center gap-3">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
@@ -99,11 +99,11 @@ export default function App() {
           role="tabpanel"
           id={`panel-${activeTab}`}
           aria-labelledby={`tab-${activeTab}`}
-          className={`flex flex-col flex-1 min-w-0 min-h-0 p-3 sm:p-6 ${
+          className={`flex flex-col h-full max-w-full min-w-full p-3 sm:p-6 ${
             activeTab === "upload" ? "overflow-y-auto" : "overflow-hidden"
           }`}
         >
-          <div className="w-full flex-1 min-h-0">
+          <div className="flex h-full min-h-0 w-full max-w-full flex-col items-center overflow-hidden overscroll-none">
             {activeTab === "upload" ? <InteractiveChat /> : <KnowledgeGraph />}
           </div>
         </main>

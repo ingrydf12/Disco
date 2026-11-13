@@ -104,7 +104,7 @@ export function SelectReviewType({
   };
 
   return (
-    <div className="flex flex-col w-full max-w-xl space-y-2">
+    <div className="flex flex-col w-full space-y-2">
       <h2 className="text-sm font-medium text-cool-white">Tipo de revisão</h2>
 
       <div ref={rootRef} className="relative inline-block w-full">
@@ -159,13 +159,13 @@ export function SelectReviewType({
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => commit(opt.value)}
                   className={`flex items-center justify-between w-full rounded-lg px-3 py-2.5 text-sm text-left cursor-pointer transition-colors ${
-                    active ? "bg-slate-100 dark:bg-[#404040]" : ""
+                    active ? "bg-vampire-black" : ""
                   } text-slate-700 dark:text-slate-200`}
                 >
                   <div className="flex flex-col">
-                    <span>{opt.label}</span>
+                    <span className="text-white text-sm font-semibold">{opt.label}</span>
                     {opt.description && (
-                      <span className="text-xs text-slate-400 dark:text-slate-500">
+                      <span className="text-xs text-slate-400">
                         {opt.description}
                       </span>
                     )}
