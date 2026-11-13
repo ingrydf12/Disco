@@ -14,7 +14,7 @@ import { Button } from "../components/ui/button";
 import { AiOutlineUpload, AiFillCloseSquare } from "react-icons/ai";
 import { useExtractPaper } from "../hooks/useExtractPaper";
 import { type ReviewType } from "../types/LiteratureReviewType.types";
-import { FaRobot } from "react-icons/fa";
+import { AnalysisResult } from "../components/AnalysisResult";
 
 const DEFAULT_REVIEW_TYPE: ReviewType = "investigative";
 
@@ -160,31 +160,18 @@ export const InteractiveChat = () => {
       </div>
 
       {result && (
-        <div className="w-full p-4 rounded-lg bg-chinese-black text-soft-white space-y-2">
-          <FaRobot />
-
-          {/* todo: update  to get more fields  */}
-          <h3 className="font-bold text-xl">
-            {result.title || "Resultados extraídos"}
-          </h3>
-          <p>
-            <strong className="text-cool-white">Metodologia:</strong>{" "}
-            {result.core_methodology}
-          </p>
-          <p>
-            <strong className="text-cool-white">Principais pilares:</strong>{" "}
-            {result.main_findings}
-          </p>
-          <p>
-            <strong className="text-cool-white">Limitações:</strong>{" "}
-            {result.limitations}
-          </p>
-
-          <p>
-            <strong className="text-cool-white">Base de dados:</strong>
-            {result.datasets_used || "Trabalho sem dataset identificado."}
-          </p>
-        </div>
+        <AnalysisResult
+          result={result as Record<string, unknown>}
+          titleKey="title"
+          labels={{
+            core_methodology: "Metodologia",
+            main_findings: "Principais pilares",
+            limitations: "Limitações",
+            datasets_used: "Base de dados",
+          }}
+          longForm={["core_methodology", "main_findings", "limitations"]}
+          hidden={["id", "created_at"]} 
+        />
       )}
     </div>
   );
