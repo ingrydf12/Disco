@@ -49,7 +49,7 @@ async def extract_paper_stream(
                 return
 
             extracted_text = await asyncio.to_thread(
-                extract_text_from_pdf_bytes, pdf_bytes, max_pages=6
+                extract_text_from_pdf_bytes, pdf_bytes, max_pages=20
             )
             
             if not extracted_text:
