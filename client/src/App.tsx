@@ -4,7 +4,6 @@ import { RobotIcon } from "./assets/robot-solid";
 import { InteractiveChat } from "./screens/InteractiveChat";
 import { IoMenu } from "react-icons/io5";
 import { AiFillCloseSquare } from "react-icons/ai";
-import Noise from "./components/styled/Noise";
 
 const tabs = [
   { id: "upload", label: "Analisar Artigos" },
@@ -18,7 +17,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="h-dvh flex flex-col overflow-hidden bg-vampire-black">
+    <div className="h-screen flex flex-col overflow-hidden bg-vampire-black">
       <header className="shrink-0 border-b border-platinum/40 bg-vampire-black px-3 sm:px-6 py-3 sm:py-4 flex justify-between items-center gap-3">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button

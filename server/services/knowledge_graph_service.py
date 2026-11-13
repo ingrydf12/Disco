@@ -52,8 +52,9 @@ def build_knowledge_graph() -> GraphResponse:
 
         # Methodology Nodes & Links
         method = data.get("core_methodology")
-
-        if method:
+        if isinstance(method, list):
+            method = method[0] if method else None
+        if isinstance(method, str) and method.strip() and method != "Not reported":
             method_label = (
                 method[:30] + "..."
                 if len(method) > 30

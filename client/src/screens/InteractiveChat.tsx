@@ -161,6 +161,7 @@ export const InteractiveChat = () => {
         <div className="w-full max-w-xl p-4 rounded-lg bg-chinese-black text-soft-white space-y-2">
           <FaRobot />
 
+          {/* todo: update  to get more fields  */}
           <h3 className="font-bold text-xl">
             {result.title || "Resultados extraídos"}
           </h3>

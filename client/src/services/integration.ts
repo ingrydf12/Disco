@@ -1,10 +1,6 @@
 import type { PaperAnalysis } from "@/types/PaperAnalysis.types";
 import type { ReviewType } from "@/types/LiteratureReviewType.types";
-
-type StreamEvent =
-  | { status: "progress"; message: string }
-  | { status: "complete"; data: PaperAnalysis }
-  | { status: "error"; message: string };
+import type { StreamEvent } from "@/types/SystemStreamEvents.types";
 
 const SSE_DATA_PREFIX = "data: ";
 

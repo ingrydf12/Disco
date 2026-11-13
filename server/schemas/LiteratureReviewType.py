@@ -1,12 +1,63 @@
-from enum import Enum
+from schemas.GenericalReviewType import FieldSpec, ReviewType, ReviewSchema
 
-class ReviewType(str, Enum):
-    NARRATIVE = "narrative"
-    INVESTIGATIVE = (
-        "investigative"
-    )
-    SYSTEMATIC = "systematic"
+SCHEMAS: dict[ReviewType, ReviewSchema] = {
 
+    # ── NARRATIVE ─────────────────────────────────────────────
+    # prompt devolve: broad_themes, historical_background, high_level_summary
+    ReviewType.NARRATIVE: ReviewSchema(fields={
+        "title":        FieldSpec(["title"], "str"),
+        "authors":      FieldSpec(["authors", "author"], "list"),
+        # método = tema conceitual principal (1º broad_theme), fallback summary
+        "core_methodology": FieldSpec(
+            ["core_methodology", "broad_themes", "high_level_summary"], "str"),
+        "datasets_used":    FieldSpec(["datasets_used", "datasets"], "list"),
+        "referenced_foundational_work":
+                        FieldSpec(["referenced_foundational_work",
+                                   "historical_background", "references"], "list"),
+        "main_findings":    FieldSpec(["main_findings", "broad_themes"], "list"),
+        "limitations":      FieldSpec(["limitations"], "list"),
+    }),
+
+    # ── INVESTIGATIVE ─────────────────────────────────────────
+    # prompt devolve: technical_specifications, unique_datasets,
+    #                  performance_metrics, algorithmic_mechanisms
+    ReviewType.INVESTIGATIVE: ReviewSchema(fields={
+        "title":        FieldSpec(["title"], "str"),
+        "authors":      FieldSpec(["authors", "author"], "list"),
+        "core_methodology": FieldSpec(
+            ["core_methodology", "algorithmic_mechanisms",
+             "technical_specifications"], "str"),
+        "datasets_used":    FieldSpec(
+            ["datasets_used", "unique_datasets", "datasets"], "list"),
+        "referenced_foundational_work":
+                        FieldSpec(["referenced_foundational_work",
+                                   "references", "related_work"], "list"),
+        "main_findings":    FieldSpec(
+            ["main_findings", "performance_metrics"], "list"),
+        "limitations":      FieldSpec(["limitations"], "list"),
+    }),
+
+    # ── SYSTEMATIC ────────────────────────────────────────────
+    # prompt devolve: experimental_design, inclusion_parameters,
+    #                  quantitative_results, research_biases,
+    #                  methodological_limitations
+    ReviewType.SYSTEMATIC: ReviewSchema(fields={
+        "title":        FieldSpec(["title"], "str"),
+        "authors":      FieldSpec(["authors", "author"], "list"),
+        "core_methodology": FieldSpec(
+            ["core_methodology", "experimental_design"], "str"),
+        "datasets_used":    FieldSpec(
+            ["datasets_used", "datasets", "inclusion_parameters"], "list"),
+        "referenced_foundational_work":
+                        FieldSpec(["referenced_foundational_work",
+                                   "references"], "list"),
+        "main_findings":    FieldSpec(
+            ["main_findings", "quantitative_results"], "list"),
+        # junta as duas fontes de limitação do prompt
+        "limitations":      FieldSpec(
+            ["limitations", "methodological_limitations", "research_biases"], "list"),
+    }),
+}
 
 PROMPTS = {
     ReviewType.NARRATIVE: (

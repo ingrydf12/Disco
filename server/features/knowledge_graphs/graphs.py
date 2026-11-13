@@ -9,7 +9,6 @@ class GraphNode(BaseModel):
     id: str
     name: str
     group: str  # e.g., "paper", "dataset", "methodology"
-    author: str = "Unknown"
 
 class GraphLink(BaseModel):
     source: str
