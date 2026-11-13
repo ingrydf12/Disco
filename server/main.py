@@ -1,3 +1,5 @@
+import os
+import sqlite3
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,13 +24,20 @@ app.add_middleware(
 app.include_router(extraction_router)
 app.include_router(graph_router)
 
+DB_PATH = os.environ.get("NEKO_DB", "database/nekolabs.db")
+PORT = int(os.environ.get("NEKO_PORT", "8000"))
+
+conn = sqlite3.connect(DB_PATH)
+conn.execute("PRAGMA journal_mode=WAL")
+conn.execute("PRAGMA foreign_keys=ON")
+
 
 if __name__ == "__main__":
     import uvicorn
 
     uvicorn.run(
         "main:app",
-        host="0.0.0.0",
+        host="127.0.0.1",
         port=8000,
         reload=True
     )

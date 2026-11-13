@@ -4,4 +4,4 @@ from schemas.PaperDetails import PaperAnalysis
 # agent = ChatOllama(model="deepseek-r1:7b", temperature=0.0)
 llm = ChatOllama(model="qwen2.5:7b", temperature=0.0)
 
-structured_llm = llm.with_structured_output(PaperAnalysis)
+structured_llm = llm.with_structured_output(PaperAnalysis, strict=True)
