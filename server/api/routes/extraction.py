@@ -2,7 +2,7 @@
 import asyncio
 import json
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Request, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 
 from schemas.LiteratureReviewType import ReviewType
@@ -30,6 +30,7 @@ def format_sse(data: dict) -> str:
 
 @router.post("/extract")
 async def extract_paper_stream(
+    request: Request,
     file: UploadFile = File(...),
     review_type: ReviewType = Form(ReviewType.INVESTIGATIVE),
 ):
@@ -44,7 +45,13 @@ async def extract_paper_stream(
             })
             await asyncio.sleep(0.1)
 
-            extracted_text = extract_text_from_pdf_bytes(pdf_bytes, max_pages=6)
+            if await request.is_disconnected():
+                return
+
+            extracted_text = await asyncio.to_thread(
+                extract_text_from_pdf_bytes, pdf_bytes, max_pages=6
+            )
+            
             if not extracted_text:
                 yield format_sse({
                     "status": "error",
@@ -57,13 +64,13 @@ async def extract_paper_stream(
                 "message": "Running local LLM structured extraction...",
             })
 
+            if await request.is_disconnected():
+                return
+
             result = await extract_paper(extracted_text, review_type)
             raw = _as_dict(result)
-
-            # >>> normalização no schema canônico
             paper = normalize(raw, review_type)
 
-            # sanity-check: se o LLM devolveu lixo, avisa na UI (não bloqueia)
             if _is_empty(paper):
                 yield format_sse({
                     "status": "warning",
@@ -89,9 +96,18 @@ async def extract_paper_stream(
                 },
             })
 
+        except asyncio.CancelledError:
+            raise
         except HTTPException as exc:
             yield format_sse({"status": "error", "message": exc.detail})
         except Exception as exc:
             yield format_sse({"status": "error", "message": str(exc)})
 
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )

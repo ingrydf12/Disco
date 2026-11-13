@@ -44,7 +44,6 @@ def _to_list(v: Any) -> List[str]:
 _COERCERS = {"str": _to_str, "list": _to_list}
 
 def _pick(raw: dict, candidates: List[str]) -> Any:
-    """Retorna o primeiro valor não-vazio entre as chaves candidatas."""
     for key in candidates:
         if key in raw and raw[key] not in (None, "", [], {}):
             return raw[key]
@@ -55,21 +54,21 @@ def normalize(raw: dict, review_type: ReviewType) -> PaperAnalysis:
     raw = raw or {}
     schema = SCHEMAS.get(review_type, SCHEMAS[ReviewType.NARRATIVE])
 
-    canonical: PaperAnalysis = {}
+    paper: PaperAnalysis = {}
     for field_name, spec in schema.fields.items():
         value = _pick(raw, spec.candidates)
-        canonical[field_name] = _COERCERS[spec.kind](value)
+        paper[field_name] = _COERCERS[spec.kind](value)
 
-    canonical["raw"] = raw
-    canonical["review_type"] = review_type.value
+    paper["raw"] = raw
+    paper["review_type"] = review_type.value
 
-    if _is_empty(canonical):
+    if _is_empty(paper):
         logger.warning(
             "Extração vazia (tipo=%s). Chaves no raw=%s",
             review_type.value, list(raw.keys()),
         )
 
-    return canonical
+    return paper
 
 
 def _is_empty(c: PaperAnalysis) -> bool:

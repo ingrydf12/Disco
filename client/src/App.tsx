@@ -17,7 +17,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-vampire-black">
+    <div className="min-h-dvh flex flex-col overflow-hidden bg-vampire-black">
       <header className="shrink-0 border-b border-platinum/40 bg-vampire-black px-3 sm:px-6 py-3 sm:py-4 flex justify-between items-center gap-3">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
@@ -103,7 +103,7 @@ export default function App() {
             activeTab === "upload" ? "overflow-y-auto" : "overflow-hidden"
           }`}
         >
-          <div className="w-full flex-1 min-h-0">
+          <div className="w-full flex grow min-h-0 justify-center">
             {activeTab === "upload" ? <InteractiveChat /> : <KnowledgeGraph />}
           </div>
         </main>
