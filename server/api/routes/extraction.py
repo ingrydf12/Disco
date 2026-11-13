@@ -1,0 +1,90 @@
+
+import asyncio
+import json
+
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
+
+from schemas.LiteratureReviewType import ReviewType
+from utils.PDFExtractor import extract_text_from_pdf_bytes
+from utils.PDFReader import _read_pdf
+
+from services.extraction_service import extract_paper
+from services.paper_store import save_paper
+
+
+router = APIRouter()
+
+
+def format_sse(data: dict) -> str:
+    return f"data: {json.dumps(data)}\n\n"
+
+
+@router.post("/extract")
+async def extract_paper_stream(
+    file: UploadFile = File(...),
+    review_type: ReviewType = Form(ReviewType.INVESTIGATIVE)
+):
+    pdf_bytes = await _read_pdf(file)
+    filename = file.filename or "unknown_paper.pdf"
+
+    async def event_generator():
+        try:
+            yield format_sse({
+                "status": "progress",
+                "message": f"Parsing PDF for {review_type.value} review..."
+            })
+
+            await asyncio.sleep(0.1)
+
+            extracted_text = extract_text_from_pdf_bytes(
+                pdf_bytes,
+                max_pages=6
+            )
+
+            if not extracted_text:
+                yield format_sse({
+                    "status": "error",
+                    "message": "Could not extract readable text from PDF."
+                })
+                return
+
+            yield format_sse({
+                "status": "progress",
+                "message": "Running local LLM structured extraction..."
+            })
+
+            result = await extract_paper(
+                extracted_text,
+                review_type
+            )
+
+            paper_entry = {
+                "id": filename,
+                "author": result.author,
+                "data": result.dict()
+            }
+
+            save_paper(paper_entry)
+
+            yield format_sse({
+                "status": "complete",
+                "data": result.dict()
+            })
+
+        except HTTPException as exc:
+            yield format_sse({
+                "status": "error",
+                "message": exc.detail
+            })
+
+        except Exception as exc:
+            yield format_sse({
+                "status": "error",
+                "message": str(exc)
+            })
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream"
+    )
