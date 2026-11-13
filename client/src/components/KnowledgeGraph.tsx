@@ -15,10 +15,10 @@ const NODE_COLORS: Record<string, string> = {
   reference: "#f59e0b",
 };
 const DEFAULT_COLOR = "#ba1f55";
-const DIM_COLOR = "#334155";
 const FILTER_TYPES = ["paper", "dataset", "methodology", "reference"] as const;
 const NODE_VAL = 4;
 const NODE_REL_SIZE = 4;
+const NODE_RADIUS_GRAPH = Math.sqrt(NODE_VAL) * NODE_REL_SIZE;
 
 const linkEndId = (end: unknown): string =>
   typeof end === "object" && end !== null
@@ -76,11 +76,16 @@ export default function KnowledgeGraph() {
     return { nodes, links };
   }, [graphData, activeFilters]);
 
-  const { hoveredNode, selectedNode, setSelectedNode } = useGraphContext({
-    containerRef,
-    fgRef,
+  const {
+    handleBackgroundClick,
+    handleNodeClick,
+    handleNodeDragEnd,
+    handleNodeHover,
+    hoveredNode,
+    selectedNode,
+    setSelectedNode,
+  } = useGraphContext({
     data: filteredData,
-    enabled: !loading && graphData.nodes.length > 0,
   });
 
   const hoveredNeighbors = useMemo(() => {
@@ -107,52 +112,140 @@ export default function KnowledgeGraph() {
     return filteredData.nodes.filter((n) => ids.has(n.id));
   }, [selectedNode, filteredData]);
 
-  const getNodeColor = useCallback(
-    (node: NodeObject) => {
-      const n = node as unknown as GraphNode;
-      if (selectedNode?.id === n.id) return "#f43f5e";
-      if (hoveredNeighbors && !hoveredNeighbors.has(n.id)) return DIM_COLOR;
-      return NODE_COLORS[n.group] ?? DEFAULT_COLOR;
-    },
-    [selectedNode, hoveredNeighbors],
+  const selectedNeighborsIds = useMemo(
+    () => new Set(selectedNeighbors.map((n) => n.id)),
+    [selectedNeighbors],
   );
 
-  const drawLabel = useCallback(
+  useEffect(() => {
+    const visible = new Set(filteredData.nodes.map((n) => n.id));
+    graphData.nodes.forEach((n) => {
+      if (!visible.has(n.id)) {
+        const any = n as any;
+        any.fx = undefined;
+        any.fy = undefined;
+        any.vx = 0;
+        any.vy = 0;
+      }
+    });
+  }, [filteredData, graphData]);
+
+  const customNodePaint = useCallback(
     (node: NodeObject, ctx: CanvasRenderingContext2D, globalScale: number) => {
       if (typeof node.x !== "number" || typeof node.y !== "number") return;
       const n = node as unknown as GraphNode;
+
       const isSelected = selectedNode?.id === n.id;
       const isHovered = hoveredNode?.id === n.id;
-      if (!isSelected && !isHovered && globalScale < 0.8) return;
-      const fontSize = 10 / globalScale;
-      ctx.font = `600 ${fontSize}px "Inter", system-ui, sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "top";
-      const label =
-        n.name && n.name.length > 26
-          ? n.name.slice(0, 24) + "…"
-          : (n.name ?? "");
-      if (!label) return;
-      const y = node.y + 12 / globalScale;
-      ctx.strokeStyle = "#020617";
-      ctx.lineWidth = 3 / globalScale;
-      ctx.strokeText(label, node.x, y);
-      ctx.fillStyle = isSelected ? "#fecdd3" : "#e2e8f0";
-      ctx.fillText(label, node.x, y);
+      const isNeighbor =
+        hoveredNeighbors?.has(n.id) || selectedNeighborsIds.has(n.id);
+
+      const base = NODE_COLORS[n.group] ?? DEFAULT_COLOR;
+      const anchorActive = !!hoveredNode || !!selectedNode;
+      const alpha = !anchorActive
+        ? 1
+        : isSelected || isHovered || isNeighbor
+          ? 1
+          : 0.12;
+
+      ctx.globalAlpha = alpha;
+
+      if (isHovered) {
+        ctx.beginPath();
+        ctx.arc(
+          node.x,
+          node.y,
+          NODE_RADIUS_GRAPH + 3 / globalScale,
+          0,
+          2 * Math.PI,
+        );
+        ctx.fillStyle = "rgba(255,255,255,0.14)";
+        ctx.fill();
+      }
+
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, NODE_RADIUS_GRAPH, 0, 2 * Math.PI);
+      ctx.fillStyle = base;
+      ctx.fill();
+
+      if (isSelected) {
+        ctx.beginPath();
+        ctx.arc(
+          node.x,
+          node.y,
+          NODE_RADIUS_GRAPH + 2 / globalScale,
+          0,
+          2 * Math.PI,
+        );
+        ctx.strokeStyle = "#f43f5e";
+        ctx.lineWidth = 2 / globalScale;
+        ctx.stroke();
+      }
+
+      if (globalScale >= 0.35) {
+        const label =
+          n.name && n.name.length > 26
+            ? n.name.slice(0, 24) + "…"
+            : (n.name ?? "");
+        if (label) {
+          const fontSize = 11 / globalScale;
+          ctx.font = `500 ${fontSize}px "Inter", system-ui, sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+
+          const y = node.y + NODE_RADIUS_GRAPH + 4 / globalScale;
+          const pad = 4 / globalScale;
+          const w = ctx.measureText(label).width + pad * 2;
+          const h = fontSize + pad * 2;
+          const r = 3 / globalScale;
+          const rx = node.x - w / 2;
+          const ry = y - pad;
+
+          ctx.fillStyle = "rgba(2,6,23,0.78)";
+          ctx.beginPath();
+          ctx.moveTo(rx + r, ry);
+          ctx.arcTo(rx + w, ry, rx + w, ry + h, r);
+          ctx.arcTo(rx + w, ry + h, rx, ry + h, r);
+          ctx.arcTo(rx, ry + h, rx, ry, r);
+          ctx.arcTo(rx, ry, rx + w, ry, r);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = isSelected
+            ? "#fecdd3"
+            : isHovered
+              ? "#ffffff"
+              : "#cbd5e1";
+          ctx.fillText(label, node.x, y);
+        }
+      }
+
+      ctx.globalAlpha = 1;
     },
-    [selectedNode, hoveredNode],
+    [selectedNode, hoveredNode, hoveredNeighbors, selectedNeighborsIds],
+  );
+
+  const pointerAreaPaint = useCallback(
+    (node: NodeObject, color: string, ctx: CanvasRenderingContext2D) => {
+      if (typeof node.x !== "number" || typeof node.y !== "number") return;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, NODE_RADIUS_GRAPH + 10, 0, 2 * Math.PI);
+      ctx.fill();
+    },
+    [],
   );
 
   if (loading)
     return (
-      <div className="flex justify-center items-center h-fit text-slate-400">
+      <div className="flex justify-center items-center h-125 text-slate-400">
         Carregando conexões da literatura...
       </div>
     );
   if (error)
     return (
-      <div className="p-4 border bg-error text-carbon-black h-fit rounded-xl text-center">
-        <strong>Erro ao carregar o grafo:</strong> {error}
+      <div className="p-4 border bg-error text-carbon-black rounded-xl text-center">
+        Erro ao carregar o grafo: {error}
       </div>
     );
 
@@ -170,49 +263,49 @@ export default function KnowledgeGraph() {
     );
 
   return (
-    <div className="flex size-full min-h-0 min-w-0 rounded-xl relative">
+    <div className="flex w-full h-full rounded-xl overflow-hidden relative">
       <div
         ref={containerRef}
-        className="grow size-full min-h-0 min-w-0 relative cursor-grab active:cursor-grabbing"
+        className="flex-1 relative cursor-grab active:cursor-grabbing"
       >
         <ForceGraph2D
           ref={fgRef}
           graphData={filteredData}
-          nodeColor={getNodeColor}
-          nodeVal={NODE_VAL}
-          nodeRelSize={NODE_REL_SIZE}
-          nodeCanvasObject={drawLabel}
-          nodeCanvasObjectMode={() => "after"}
+          onNodeHover={handleNodeHover}
+          onNodeClick={handleNodeClick}
+          onNodeDragEnd={handleNodeDragEnd}
+          onBackgroundClick={handleBackgroundClick}
+          nodeCanvasObject={customNodePaint}
+          nodePointerAreaPaint={pointerAreaPaint}
+          backgroundColor="#1A202C"
           linkColor={() => "#334155"}
           linkWidth={1.5}
-          backgroundColor="#1A202C08"
-          onNodeDragEnd={(node) => {
-            node.fx = node.x;
-            node.fy = node.y;
-          }}
-          cooldownTicks={120}
-          d3AlphaDecay={0.025}
-          d3VelocityDecay={0.35}
-          cooldownTime={3000}
-          warmupTicks={50}
+          cooldownTicks={200}
+          d3AlphaDecay={0.0228}
+          d3VelocityDecay={0.4}
+          cooldownTime={10000}
+          warmupTicks={0}
+          enableNodeDrag
+          enableZoomInteraction
+          enablePanInteraction
         />
 
         {hoveredNode && !selectedNode && (
-          <div className="absolute bottom-[10%] left-4 bg-chinese-black rounded-lg p-3 text-slate-200 shadow-xs pointer-events-none">
-            <div className="font-semibold text-white text-md mb-1">
+          <div className="absolute bottom-4 left-4 bg-chinese-black rounded-lg p-3 text-xs text-slate-200 shadow-xl pointer-events-none max-w-xs">
+            <div className="font-semibold text-white mb-1">
               {hoveredNode.name}
             </div>
-            <div className="uppercase tracking-wider text-xs text-slate-200">
+            <div className="uppercase tracking-wider text-xs text-slate-400">
               <strong>Tipo:</strong> {hoveredNode.group}
             </div>
-            <div className="font-mono text-xs text-slate-400 mt-1 truncate">
+            <div className="font-mono text-xs text-slate-500 mt-1 truncate">
               ID: {hoveredNode.id}
             </div>
           </div>
         )}
 
-        <div className="absolute top-4 left-4 rounded-lg flex flex-col z-10">
-          <div className="bg-chinese-black/60 p-3 text-sm space-y-1.5 pointer-events-none">
+        <div className="absolute top-4 left-4 flex flex-col gap-3 z-10">
+          <div className="bg-chinese-black/60 p-3 rounded-lg text-sm space-y-1.5 pointer-events-none">
             <div className="font-semibold text-slate-300 mb-1">Legenda</div>
             <div className="flex items-center gap-2 text-slate-300">
               <span className="w-3 h-3 rounded-full bg-violet-500 inline-block" />
@@ -232,7 +325,7 @@ export default function KnowledgeGraph() {
             </div>
           </div>
 
-          <div className="bg-chinese-black/60 p-3 text-sm space-y-1.5">
+          <div className="bg-chinese-black/60 p-3 rounded-md text-sm space-y-1.5">
             <div className="font-semibold text-cool-white mb-1">Filtrar</div>
             {FILTER_TYPES.map((type) => (
               <label
@@ -260,7 +353,7 @@ export default function KnowledgeGraph() {
       </div>
 
       {selectedNode && (
-        <div className="absolute gap-3 z-10 w-fit bg-mood-green p-6 flex flex-col justify-between shadow-xl animate-in slide-in-from-right duration-200 overflow-y-auto rounded-xl">
+        <div className="absolute right-4 gap-3 z-10 w-fit bg-mood-green p-6 flex flex-col justify-between shadow-xl animate-in slide-in-from-right duration-200 overflow-y-auto rounded-xl">
           <div>
             <div className="flex justify-between items-center mb-4">
               <span className="text-xs uppercase tracking-wider px-2.5 py-1 rounded-full bg-bone/50 text-bone font-bold">
