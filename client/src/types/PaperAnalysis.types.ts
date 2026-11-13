@@ -1,8 +1,13 @@
-export interface PaperAnalysis {
+import type { ReviewType } from "./LiteratureReviewType.types";
+
+export type PaperAnalysis = {
   title: string | null;
-  core_methodology: string;
+  authors: string[];
+  core_methodology: string | null;
   datasets_used: string[];
+  referenced_foundational_work: string[];
   main_findings: string[];
   limitations: string[];
-  referenced_foundational_work: string[];
-}
+  raw?: unknown;
+  review_type?: ReviewType;
+};
