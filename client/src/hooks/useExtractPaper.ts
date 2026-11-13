@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { extractPaperWithStream } from "../services/integration";
+import { extractPaperWithStream } from "../services/extract";
 import type { PaperAnalysis } from "@/types/PaperAnalysis.types";
 import type { ReviewType } from "@/types/LiteratureReviewType.types";
 
@@ -40,18 +40,36 @@ export function useExtractPaper(): UseExtractPaperResult {
       const data = await extractPaperWithStream({
         file,
         reviewType,
-        onProgress: setStatus,
+        onProgress: (msg) => {
+          if (abortRef.current === controller) setStatus(msg);
+        },
         signal: controller.signal,
       });
 
-      if (!controller.signal.aborted) setResult(data);
+      if (abortRef.current !== controller) return;
+
+      const isEmpty =
+        !data ||
+        Object.values(data).every(
+          (v) => v == null || v === "" || (Array.isArray(v) && v.length === 0),
+        );
+
+      if (isEmpty) {
+        setError({
+          title: "Extração vazia",
+          description:
+            "Nenhum campo extraído. Tente outro PDF ou verifique o Ollama.",
+        });
+      } else {
+        setResult(data);
+      }
     } catch (err: unknown) {
-      if (controller.signal.aborted) return; // cancelado pelo usuario
+      if (abortRef.current !== controller) return;
       const message =
         err instanceof Error ? err.message : "Ocorreu um erro inesperado";
       setError({ title: "Falha na extração", description: message });
     } finally {
-      if (!controller.signal.aborted) {
+      if (abortRef.current === controller) {
         setLoading(false);
       }
     }

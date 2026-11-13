@@ -1,3 +1,8 @@
+## Requisitos
+
+- Embedding database: O usuário pode visualizar o histórico de análises feitas dentro do aplicativo, que será armazenado após finalizar a sessão do usuário ou a criação de uma nova análise, salvando a mais recente antes da criação;
+    - Para implementação: https://dezoito.github.io/2025/01/01/embedding-sqlite-in-a-tauri-application.html
+
 ## Diferenciais do projeto
 
 - Para a utilização de tokenização e análise dos papéis pelo usuário, a LLM usada precisa da instalação do OLlama. Significa que a IA rodará localmente no hardware do usuário, sendo uma política de privacy-first (Privacidade em primeiro plano) dentro do projeto. 
