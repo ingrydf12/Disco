@@ -13,10 +13,7 @@ export async function fetchKnowledgeGraph(
 
   if (signal) {
     if (signal.aborted) controller.abort();
-    else
-      signal.addEventListener("abort", () => controller.abort(), {
-        once: true,
-      });
+    else signal.addEventListener("abort", () => controller.abort(), { once: true });
   }
 
   try {
