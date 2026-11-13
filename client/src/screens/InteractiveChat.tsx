@@ -161,16 +161,23 @@ export const InteractiveChat = () => {
 
       {result && (
         <AnalysisResult
-          result={result as Record<string, unknown>}
-          titleKey="title"
+          result={result}
+          showEmpty
           labels={{
             core_methodology: "Metodologia",
-            main_findings: "Principais pilares",
+            main_findings: "Principais achados",
             limitations: "Limitações",
-            datasets_used: "Base de dados",
+            datasets_used: "Datasets",
+            authors: "Autores",
+            referenced_foundational_work: "Trabalhos base",
           }}
-          longForm={["core_methodology", "main_findings", "limitations"]}
-          hidden={["id", "created_at"]} 
+          longForm={[
+            "core_methodology",
+            "main_findings",
+            "limitations",
+            "referenced_foundational_work",
+          ]}
+          hidden={["id", "created_at", "updated_at", "raw"]}
         />
       )}
     </div>

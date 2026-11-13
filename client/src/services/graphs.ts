@@ -1,13 +1,11 @@
 import type { KnowledgeGraphData } from "../types/NodeGraph.types";
+import { apiFetch } from "./api";
 
-const BASE_URL = import.meta.env.VITE_API_LOCAL_ENV;
 const TIMEOUT_MS = 15_000;
 
 export async function fetchKnowledgeGraph(
   signal?: AbortSignal,
 ): Promise<KnowledgeGraphData> {
-  if (!BASE_URL) throw new Error("VITE_API_LOCAL_ENV não configurada.");
-
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
@@ -17,7 +15,7 @@ export async function fetchKnowledgeGraph(
   }
 
   try {
-    const response = await fetch(`${BASE_URL}/graph`, {
+    const response = await apiFetch("/graph", {
       signal: controller.signal,
       headers: { Accept: "application/json" },
     });
