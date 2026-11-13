@@ -12,17 +12,3 @@ class PaperAnalysis(BaseModel):
         default_factory=list, 
         description="Key prior methods or authors that this paper explicitly builds upon or compares against"
     )
-
-CATEGORIES = [
-    "abstract",
-    "introduction",
-    "related_work",
-    "methodology",
-    "experiments",
-    "results",
-    "discussion",
-    "conclusion",
-    "limitations",
-    "references",
-    "other",
-]

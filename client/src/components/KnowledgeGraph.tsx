@@ -145,14 +145,14 @@ export default function KnowledgeGraph() {
 
   if (loading)
     return (
-      <div className="flex justify-center items-center h-125 text-slate-400">
+      <div className="flex justify-center items-center h-fit text-slate-400">
         Carregando conexões da literatura...
       </div>
     );
   if (error)
     return (
-      <div className="p-4 border bg-error text-carbon-black rounded-xl text-center">
-        Erro ao carregar o grafo: {error}
+      <div className="p-4 border bg-error text-carbon-black h-fit rounded-xl text-center">
+        <strong>Erro ao carregar o grafo:</strong> {error}
       </div>
     );
 

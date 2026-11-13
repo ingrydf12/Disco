@@ -31,12 +31,15 @@ export async function extractPaperWithStream({
   formData.append("file", file);
   formData.append("review_type", reviewType);
 
-  const response = await fetch(`${import.meta.env.VITE_API_LOCAL_ENV}/extract`, {
-    method: "POST",
-    body: formData,
-    signal,
-    headers: { Accept: "text/event-stream" },
-  });
+  const response = await fetch(
+    `${import.meta.env.VITE_API_LOCAL_ENV}/extract`,
+    {
+      method: "POST",
+      body: formData,
+      signal,
+      headers: { Accept: "text/event-stream" },
+    },
+  );
 
   if (!response.ok || !response.body) {
     throw new Error(`Server error: ${response.status}`);
@@ -46,9 +49,10 @@ export async function extractPaperWithStream({
   const decoder = new TextDecoder();
   let buffer = "";
   let finalResult: PaperAnalysis | null = null;
+  let streamCompleted = false;
 
   try {
-    while (true) {
+    while (!streamCompleted) {
       const { value, done } = await reader.read();
       if (done) break;
 
@@ -64,15 +68,26 @@ export async function extractPaperWithStream({
           case "progress":
             onProgress?.(event.message);
             break;
+          /*           case "warning":
+            onWarning?.(event.message);
+            break; */
           case "complete":
             finalResult = event.data;
+            streamCompleted = true;
             break;
           case "error":
             throw new Error(event.message);
         }
+
+        if (streamCompleted) break;
       }
     }
   } finally {
+    if (!streamCompleted || signal?.aborted) {
+      await reader.cancel().catch(() => {});
+    } else {
+      await reader.cancel().catch(() => {});
+    }
     reader.releaseLock();
   }
 
