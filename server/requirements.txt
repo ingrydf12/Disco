@@ -4,4 +4,6 @@ python-multipart
 langchain-core
 langchain-ollama
 pydantic
-pypdf
+pymupdf
+pyinstaller
+sqlite3
