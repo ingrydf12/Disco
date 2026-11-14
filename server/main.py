@@ -6,7 +6,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api.routes.extraction import router as extraction_router
 from api.routes.knowledge_graph import router as graph_router
+from api.routes.history import router as history_router
 
+from database.db import connect
+from database.migrations import migrate
 
 app = FastAPI(
     title="Nekolabs API",
@@ -23,14 +26,10 @@ app.add_middleware(
 
 app.include_router(extraction_router)
 app.include_router(graph_router)
+app.include_router(history_router)
 
-DB_PATH = os.environ.get("NEKO_DB", "database/nekolabs.db")
-PORT = int(os.environ.get("NEKO_PORT", "8000"))
-
-conn = sqlite3.connect(DB_PATH)
-conn.execute("PRAGMA journal_mode=WAL")
-conn.execute("PRAGMA foreign_keys=ON")
-
+conn = connect()
+migrate(conn)
 
 if __name__ == "__main__":
     import uvicorn

@@ -1,14 +1,8 @@
-from features.knowledge_graphs import graphs
+import sqlite3
+from core.repositories.paper_repository import upsert_paper, list_papers
 
-def save_paper(paper_entry: dict) -> None:
-    database = graphs.PROCESSED_PAPERS_DB
+def save_paper(conn: sqlite3.Connection, paper_entry: dict) -> int:
+    return upsert_paper(conn, paper_entry)
 
-    database[:] = [
-        paper for paper in database
-        if paper["id"] != paper_entry["id"]
-    ]
-
-    database.append(paper_entry)
-
-def get_processed_papers() -> list[dict]:
-    return list(graphs.PROCESSED_PAPERS_DB)
+def get_processed_papers(conn: sqlite3.Connection) -> list[dict]:
+    return list_papers(conn)
