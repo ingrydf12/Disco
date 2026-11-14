@@ -1,3 +1,4 @@
+// update this for fields to upgrade
 export interface GraphNode {
   id: string;
   name: string;

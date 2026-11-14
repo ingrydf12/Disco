@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+python-multipart
+langchain-core
+langchain-ollama
+pydantic
+pypdf

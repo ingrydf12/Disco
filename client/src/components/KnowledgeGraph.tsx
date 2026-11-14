@@ -1,14 +1,93 @@
-import { useEffect, useState, useRef } from 'react';
-import ForceGraph2D from 'react-force-graph-2d';
-import { fetchKnowledgeGraph } from '../services/graphs';
-import type { GraphNode, KnowledgeGraphData } from '../interfaces/NodeGraph.types';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { SigmaContainer, useLoadGraph } from "@react-sigma/core";
+import "@react-sigma/core/lib/react-sigma.min.css";
+import Graph from "graphology";
+import forceAtlas2 from "graphology-layout-forceatlas2";
+import { AiFillCloseSquare } from "react-icons/ai";
+import { fetchKnowledgeGraph } from "../services/graphs";
+import type { GraphNode, KnowledgeGraphData } from "../types/NodeGraph.types";
+import { GraphInteraction } from "../hooks/useGraphsHelper";
+
+const NODE_COLORS: Record<string, string> = {
+  paper: "#8b5cf6",
+  dataset: "#3b82f6",
+  methodology: "#10b981",
+  reference: "#f59e0b",
+};
+const DEFAULT_COLOR = "#ba1f55";
+const FILTER_TYPES = ["paper", "dataset", "methodology", "reference"] as const;
+
+const NODE_SIZE = 2;
+const LINK_COLOR = "#94a3b8";
+
+interface LoadGraphProps {
+  data: KnowledgeGraphData;
+}
+
+const linkEndId = (end: unknown): string =>
+  typeof end === "object" && end !== null
+    ? (end as { id: string }).id
+    : String(end);
+
+function LoadGraph({ data }: LoadGraphProps) {
+  const loadGraph = useLoadGraph();
+
+  useEffect(() => {
+    const graph = buildGraph(data);
+    loadGraph(graph);
+
+    forceAtlas2.assign(graph, {
+      iterations: 150,
+      settings: forceAtlas2.inferSettings(graph),
+    });
+  }, [data, loadGraph]);
+
+  return null;
+}
+
+function buildGraph(data: KnowledgeGraphData): Graph {
+  const graph = new Graph({ multi: false });
+
+  data.nodes.forEach((n, i) => {
+    const angle = (i / Math.max(1, data.nodes.length)) * Math.PI * 2;
+    graph.addNode(n.id, {
+      x: Math.cos(angle) * 100,
+      y: Math.sin(angle) * 100,
+      size: NODE_SIZE,
+      label: n.name ?? "",
+      color: NODE_COLORS[n.group] ?? DEFAULT_COLOR,
+      group: n.group,
+      raw: n,
+    });
+  });
+
+  data.links.forEach((l, i) => {
+    const s = linkEndId(l.source);
+    const t = linkEndId(l.target);
+    if (!graph.hasNode(s) || !graph.hasNode(t)) return;
+    if (graph.hasEdge(s, t)) return;
+    graph.addEdgeWithKey(`e-${i}`, s, t, {
+      size: 0.8,
+      color: LINK_COLOR,
+    });
+  });
+
+  return graph;
+}
 
 export default function KnowledgeGraph() {
-  const [graphData, setGraphData] = useState<KnowledgeGraphData>({ nodes: [], links: [] });
-  const [loading, setLoading] = useState<boolean>(true);
+  const [graphData, setGraphData] = useState<KnowledgeGraphData>({
+    nodes: [],
+    links: [],
+  });
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [activeFilters, setActiveFilters] = useState<Set<string>>(
+    new Set(FILTER_TYPES),
+  );
+
+  const [hoveredNode, setHoveredNode] = useState<GraphNode | null>(null);
   const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null);
-  const fgRef = useRef<any>(null);
 
   useEffect(() => {
     fetchKnowledgeGraph()
@@ -17,25 +96,55 @@ export default function KnowledgeGraph() {
         setLoading(false);
       })
       .catch((err) => {
-        setError(err.message || 'Falha ao carregar o grafo de conhecimento.');
+        setError(err.message || "Falha ao carregar o grafo.");
         setLoading(false);
       });
   }, []);
 
-  // Cores dinâmicas baseadas no grupo do nó
-  const getNodeColor = (node: any) => {
-    switch (node.group) {
-      case 'paper': return '#8b5cf6';      // Violeta (Artigo principal)
-      case 'dataset': return '#3b82f6';    // Azul (Bancos de dados)
-      case 'methodology': return '#10b981';// Verde (Metodologias/Algoritmos)
-      case 'reference': return '#f59e0b';  // Laranja (Trabalhos anteriores)
-      default: return '#64748b';
+  /* filtered dataset (used by LoadGraph — rebuilds the graph on filter change) */
+  const filteredData = useMemo<KnowledgeGraphData>(() => {
+    const nodes = graphData.nodes.filter((n) => activeFilters.has(n.group));
+    const ids = new Set(nodes.map((n) => n.id));
+    const links = graphData.links.filter(
+      (l) => ids.has(linkEndId(l.source)) && ids.has(linkEndId(l.target)),
+    );
+    return { nodes, links };
+  }, [graphData, activeFilters]);
+
+  /* neighbours of the selected node (for the details panel) */
+  const selectedNeighbors = useMemo<GraphNode[]>(() => {
+    if (!selectedNode) return [];
+    const ids = new Set<string>();
+    filteredData.links.forEach((l) => {
+      const s = linkEndId(l.source);
+      const t = linkEndId(l.target);
+      if (s === selectedNode.id) ids.add(t);
+      if (t === selectedNode.id) ids.add(s);
+    });
+    return filteredData.nodes.filter((n) => ids.has(n.id));
+  }, [selectedNode, filteredData]);
+
+  /* drop selection when the node is filtered out */
+  useEffect(() => {
+    if (!selectedNode) return;
+    if (!filteredData.nodes.some((n) => n.id === selectedNode.id)) {
+      setSelectedNode(null);
     }
-  };
+  }, [filteredData, selectedNode]);
+
+  /* stable callbacks for the inner interaction component */
+  const handleHover = useCallback(
+    (n: GraphNode | null) => setHoveredNode(n),
+    [],
+  );
+  const handleSelect = useCallback(
+    (n: GraphNode | null) => setSelectedNode(n),
+    [],
+  );
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center h-[500px] text-slate-400">
+      <div className="flex justify-center items-center h-125 text-slate-400">
         Carregando conexões da literatura...
       </div>
     );
@@ -43,7 +152,7 @@ export default function KnowledgeGraph() {
 
   if (error) {
     return (
-      <div className="p-4 border border-red-500/30 bg-red-500/10 text-red-400 rounded-xl text-center">
+      <div className="p-4 border bg-error text-carbon-black rounded-xl text-center">
         Erro ao carregar o grafo: {error}
       </div>
     );
@@ -51,60 +160,139 @@ export default function KnowledgeGraph() {
 
   if (graphData.nodes.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-[500px] border border-slate-800 rounded-xl bg-slate-950 text-slate-400 p-6 text-center">
-        <p className="text-lg font-medium text-slate-300">Nenhum artigo processado ainda.</p>
-        <p className="text-sm mt-1">Faça o upload de PDFs na aba de análise para construir o grafo automaticamente.</p>
+      <div className="flex flex-col items-center justify-center h-125 border border-slate-800 rounded-xl bg-slate-950 text-slate-400 p-6 text-center">
+        <p className="text-lg font-medium text-slate-300">
+          Nenhum artigo processado ainda.
+        </p>
+        <p className="text-sm mt-1">
+          Faça o upload de PDFs na aba de análise para construir o grafo
+          automaticamente.
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="flex h-[650px] border border-slate-800 rounded-xl overflow-hidden bg-slate-950 relative shadow-2xl">
-      {/* Canvas Principal do Grafo */}
-      <div className="flex-1 relative cursor-grab active:cursor-grabbing">
-        <ForceGraph2D
-          ref={fgRef}
-          graphData={graphData}
-          nodeLabel={(node: any) => `${node.group.toUpperCase()}: ${node.name}`}
-          nodeColor={getNodeColor}
-          nodeVal={10}
-          linkColor={() => '#334155'}
-          linkWidth={1.5}
-          backgroundColor="#020617"
-          onNodeClick={(node: any) => setSelectedNode(node)}
-        />
+    <div className="flex w-full h-full rounded-xl overflow-hidden relative">
+      <div className="absolute inset-0">
+        <SigmaContainer
+          settings={{
+            autoRescale: "once",
+            enableNodeDrag: true,
+            itemSizesReference: "positions",
+            renderEdgeLabels: false,
+          }}
+        >
+          <LoadGraph data={filteredData} />
+          <GraphInteraction onHover={handleHover} onSelect={handleSelect} />
+        </SigmaContainer>
+      </div>
 
-        {/* Legenda Flutuante */}
-        <div className="absolute top-4 left-4 bg-slate-900/80 backdrop-blur border border-slate-800 p-3 rounded-lg text-xs space-y-1.5 pointer-events-none">
-          <div className="font-semibold text-slate-300 mb-1">Legenda do Grafo</div>
-          <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-violet-500 inline-block"></span> Artigo Analisado</div>
-          <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-blue-500 inline-block"></span> Dataset / Base</div>
-          <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Metodologia</div>
-          <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Referência Base</div>
+      {hoveredNode && !selectedNode && (
+        <div className="absolute bottom-4 left-4 bg-chinese-black rounded-lg p-3 text-xs text-slate-200 shadow-xl pointer-events-none max-w-xs">
+          <div className="font-semibold text-white mb-1">
+            {hoveredNode.name}
+          </div>
+          <div className="uppercase tracking-wider text-xs text-slate-400">
+            <strong>Tipo:</strong> {hoveredNode.group}
+          </div>
+          <div className="font-mono text-xs text-slate-500 mt-1 truncate">
+            ID: {hoveredNode.id}
+          </div>
+        </div>
+      )}
+
+      <div className="absolute top-4 left-4 flex flex-col gap-3 z-10">
+        <div className="bg-chinese-black/60 p-3 rounded-lg text-sm space-y-1.5 pointer-events-none">
+          <div className="font-semibold text-slate-300 mb-1">Legenda</div>
+          {[
+            ["bg-violet-500", "Artigo Analisado"],
+            ["bg-blue-500", "Dataset / Base"],
+            ["bg-emerald-500", "Metodologia"],
+            ["bg-amber-500", "Referência Base"],
+          ].map(([cls, label]) => (
+            <div key={label} className="flex items-center gap-2 text-slate-300">
+              <span className={`w-3 h-3 rounded-full ${cls} inline-block`} />
+              {label}
+            </div>
+          ))}
+        </div>
+
+        <div className="bg-chinese-black/60 p-3 rounded-md text-sm space-y-1.5">
+          <div className="font-semibold text-cool-white mb-1">Filtrar</div>
+          {FILTER_TYPES.map((type) => (
+            <label
+              key={type}
+              className="flex items-center gap-2 text-cool-white cursor-pointer capitalize"
+            >
+              <input
+                type="checkbox"
+                checked={activeFilters.has(type)}
+                onChange={(e) =>
+                  setActiveFilters((prev) => {
+                    const next = new Set(prev);
+                    if (e.target.checked) next.add(type);
+                    else next.delete(type);
+                    return next;
+                  })
+                }
+                className="accent-interactive-idle"
+              />
+              {type}
+            </label>
+          ))}
         </div>
       </div>
 
-      {/* Painel Lateral de Detalhes (Aparece ao clicar em um nó) */}
       {selectedNode && (
-        <div className="w-80 bg-slate-900 border-l border-slate-800 p-6 flex flex-col justify-between shadow-xl animate-in slide-in-from-right duration-200">
-          <div>
-            <div className="flex justify-between items-center mb-4">
-              <span className="text-xs uppercase tracking-wider px-2.5 py-1 rounded-md bg-violet-500/20 text-violet-300 font-bold border border-violet-500/30">
-                {selectedNode.group}
-              </span>
-              <button 
-                onClick={() => setSelectedNode(null)}
-                className="text-slate-400 hover:text-white text-sm p-1 rounded hover:bg-slate-800 transition"
-              >
-                ✕
-              </button>
-            </div>
-            <h3 className="text-base font-bold text-slate-100 mb-2 leading-snug">{selectedNode.name}</h3>
-            <p className="text-xs text-slate-400 font-mono">ID interno: {selectedNode.id}</p>
+        <div className="absolute right-4 top-4 z-10 w-fit max-h-[calc(100%-2rem)] bg-mood-green p-6 flex flex-col gap-3 shadow-xl animate-in slide-in-from-right duration-200 overflow-y-auto rounded-xl">
+          <div className="flex justify-between items-center">
+            <span className="text-xs uppercase tracking-wider px-2.5 py-1 rounded-full bg-bone/50 text-bone font-bold">
+              {selectedNode.group}
+            </span>
+            <button
+              onClick={() => setSelectedNode(null)}
+              className="text-slate-400 hover:text-white text-sm p-1 rounded hover:bg-slate-800 transition"
+              aria-label="Fechar"
+            >
+              <AiFillCloseSquare className="size-7" />
+            </button>
           </div>
-          
-          <div className="pt-4 border-t border-slate-800 text-xs text-slate-500">
-            Dica: Você pode arrastar os nós pela tela para reorganizar o layout da rede de pesquisas.
+
+          <h3 className="text-base font-bold text-slate-100 leading-snug">
+            {selectedNode.name}
+          </h3>
+          <p className="text-xs text-slate-400 font-mono">
+            ID: {selectedNode.id}
+          </p>
+
+          <div className="mt-2">
+            <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+              Conexões ({selectedNeighbors.length})
+            </h4>
+            {selectedNeighbors.length === 0 ? (
+              <p className="text-xs text-slate-500 italic">
+                Sem conexões visíveis com os filtros atuais.
+              </p>
+            ) : (
+              <ul className="space-y-1.5">
+                {selectedNeighbors.map((n) => (
+                  <li
+                    key={n.id}
+                    onClick={() => setSelectedNode(n)}
+                    className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer hover:text-white hover:bg-slate-800 px-2 py-1 rounded transition-colors"
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{
+                        backgroundColor: NODE_COLORS[n.group] ?? DEFAULT_COLOR,
+                      }}
+                    />
+                    <span className="truncate">{n.name}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       )}
