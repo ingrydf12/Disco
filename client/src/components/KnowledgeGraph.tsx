@@ -101,7 +101,6 @@ export default function KnowledgeGraph() {
       });
   }, []);
 
-  /* filtered dataset (used by LoadGraph — rebuilds the graph on filter change) */
   const filteredData = useMemo<KnowledgeGraphData>(() => {
     const nodes = graphData.nodes.filter((n) => activeFilters.has(n.group));
     const ids = new Set(nodes.map((n) => n.id));
@@ -111,20 +110,22 @@ export default function KnowledgeGraph() {
     return { nodes, links };
   }, [graphData, activeFilters]);
 
-  /* neighbours of the selected node (for the details panel) */
   const selectedNeighbors = useMemo<GraphNode[]>(() => {
     if (!selectedNode) return [];
+
+    const selectedId = String(selectedNode.id);
+
     const ids = new Set<string>();
     filteredData.links.forEach((l) => {
-      const s = linkEndId(l.source);
-      const t = linkEndId(l.target);
-      if (s === selectedNode.id) ids.add(t);
-      if (t === selectedNode.id) ids.add(s);
+      const s = String(linkEndId(l.source));
+      const t = String(linkEndId(l.target));
+      if (s === selectedId) ids.add(t);
+      if (t === selectedId) ids.add(s);
     });
-    return filteredData.nodes.filter((n) => ids.has(n.id));
+
+    return filteredData.nodes.filter((n) => ids.has(String(n.id)));
   }, [selectedNode, filteredData]);
 
-  /* drop selection when the node is filtered out */
   useEffect(() => {
     if (!selectedNode) return;
     if (!filteredData.nodes.some((n) => n.id === selectedNode.id)) {
@@ -132,7 +133,6 @@ export default function KnowledgeGraph() {
     }
   }, [filteredData, selectedNode]);
 
-  /* stable callbacks for the inner interaction component */
   const handleHover = useCallback(
     (n: GraphNode | null) => setHoveredNode(n),
     [],
@@ -202,8 +202,8 @@ export default function KnowledgeGraph() {
         </div>
       )}
 
-      <div className="absolute top-4 left-4 flex flex-col gap-3 z-10">
-        <div className="bg-chinese-black/60 p-3 rounded-lg text-sm space-y-1.5 pointer-events-none">
+      <div className="absolute top-4 left-4 rounded-md flex flex-col z-10">
+        <div className="bg-chinese-black/60 p-3 text-sm space-y-1.5 pointer-events-none">
           <div className="font-semibold text-slate-300 mb-1">Legenda</div>
           {[
             ["bg-violet-500", "Artigo Analisado"],
@@ -218,7 +218,7 @@ export default function KnowledgeGraph() {
           ))}
         </div>
 
-        <div className="bg-chinese-black/60 p-3 rounded-md text-sm space-y-1.5">
+        <div className="bg-chinese-black/60 p-3 text-sm space-y-1.5">
           <div className="font-semibold text-cool-white mb-1">Filtrar</div>
           {FILTER_TYPES.map((type) => (
             <label
@@ -245,7 +245,7 @@ export default function KnowledgeGraph() {
       </div>
 
       {selectedNode && (
-        <div className="absolute right-4 top-4 z-10 w-fit max-h-[calc(100%-2rem)] bg-mood-green p-6 flex flex-col gap-3 shadow-xl animate-in slide-in-from-right duration-200 overflow-y-auto rounded-xl">
+        <div className="absolute right-4 top-4 z-10 w-125  bg-mood-green p-6 flex flex-col gap-3 shadow-xl animate-in slide-in-from-right duration-200 overflow-y-auto rounded-xl">
           <div className="flex justify-between items-center">
             <span className="text-xs uppercase tracking-wider px-2.5 py-1 rounded-full bg-bone/50 text-bone font-bold">
               {selectedNode.group}
@@ -260,10 +260,10 @@ export default function KnowledgeGraph() {
           </div>
 
           <h3 className="text-base font-bold text-slate-100 leading-snug">
-            {selectedNode.name}
-          </h3>
-          <p className="text-xs text-slate-400 font-mono">
             ID: {selectedNode.id}
+          </h3>
+          <p className="text-xs text-slate-400 font-mono wrap-break-word">
+            {selectedNode.name}
           </p>
 
           <div className="mt-2">
@@ -272,7 +272,7 @@ export default function KnowledgeGraph() {
             </h4>
             {selectedNeighbors.length === 0 ? (
               <p className="text-xs text-slate-500 italic">
-                Sem conexões visíveis com os filtros atuais.
+                Sem conexões visíveis com os filtros selecionados.
               </p>
             ) : (
               <ul className="space-y-1.5">
@@ -288,7 +288,7 @@ export default function KnowledgeGraph() {
                         backgroundColor: NODE_COLORS[n.group] ?? DEFAULT_COLOR,
                       }}
                     />
-                    <span className="truncate">{n.name}</span>
+                    <span className="truncate"> {(n.group).toUpperCase()}: {n.name}</span>
                   </li>
                 ))}
               </ul>
