@@ -56,7 +56,7 @@ export const InteractiveChat = () => {
     <div className="flex size-full max-w-2xl flex-col gap-5 items-center justify-center">
       <FileUpload
         maxFiles={1}
-        maxSize={5 * 1024 * 1024}
+        maxSize={8 * 1024 * 1024}
         className="w-full text-cool-white gap-5 transition-colors hover:cursor-pointer"
         value={files}
         onValueChange={handleFilesChange}
