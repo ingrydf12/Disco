@@ -1,92 +1,81 @@
-from typing import Dict, List
 import sqlite3
+from features.knowledge_graphs.graphs import GraphResponse, GraphNode, GraphLink
 
-from features.knowledge_graphs.graphs import (
-    GraphLink,
-    GraphNode,
-    GraphResponse,
-)
-from core.repositories.paper_repository import list_papers, load_analysis
+ENTITY_GROUP_MAP = {
+    "dataset": "dataset",
+    "foundational_work": "reference",
+    "concept": "concept",
+    "author": "author",
+}
 
+ENTITY_RELATION_MAP = {
+    "dataset": "uses_dataset",
+    "foundational_work": "cites",
+    "concept": "explores_concept",
+    "author": "authored_by",
+}
 
-def build_knowledge_graph(conn: sqlite3.Connection) -> GraphResponse:
-    nodes_map: Dict[str, GraphNode] = {}
-    links: List[GraphLink] = []
+def build_knowledge_graph(
+    conn: sqlite3.Connection,
+    thread_id: int | None = None,
+) -> GraphResponse:
+    if thread_id is not None:
+        papers = conn.execute(
+            """
+            SELECT p.id, p.title
+            FROM paper p
+            JOIN chat_thread_paper ctp ON ctp.paper_id = p.id
+            WHERE ctp.thread_id = ?
+            """,
+            (thread_id,),
+        ).fetchall()
 
-    papers = list_papers(conn)
+        entities = conn.execute(
+            """
+            SELECT DISTINCT e.paper_id, e.entity_type, e.normalized_value, e.display_value
+            FROM paper_graph_entity e
+            JOIN chat_thread_paper ctp ON ctp.paper_id = e.paper_id
+            WHERE ctp.thread_id = ?
+            """,
+            (thread_id,),
+        ).fetchall()
+    else:
+        papers = conn.execute("SELECT id, title FROM paper").fetchall()
+        entities = conn.execute("""
+            SELECT DISTINCT paper_id, entity_type, normalized_value, display_value
+            FROM paper_graph_entity
+            """).fetchall()
 
-    for paper in papers:
-        paper_id = paper["id"]
-        paper_author = ", ".join(paper.get("authors") or []) or "Unknown"
-        paper_title = paper.get("title") or paper_id
+    nodes_map: dict[str, GraphNode] = {}
+    links: list[GraphLink] = []
 
-        row = conn.execute(
-            "SELECT id, review_type FROM analysis_run WHERE paper_id = ? ORDER BY id DESC LIMIT 1",
-            (paper_id,),
-        ).fetchone()
-
-        analysis_data: dict = {}
-        review_type_value: str | None = None
-        if row is not None:
-            review_type_value = row["review_type"]
-            try:
-                analysis = load_analysis(conn, row["id"])
-                analysis_data = analysis.model_dump()
-            except KeyError:
-                pass
-
+    for row in papers:
+        paper_id = row["id"]
         nodes_map[paper_id] = GraphNode(
             id=paper_id,
-            name=paper_title,
+            name=row["title"] or f"Artigo {paper_id[:8]}",
             group="paper",
-            author=paper_author,
-            review_type=review_type_value,
-            title=paper_title,
-            authors=paper.get("authors") or [],
-            core_methodology=analysis_data.get("core_methodology"),
-            datasets_used=analysis_data.get("datasets_used") or [],
-            main_findings=analysis_data.get("main_findings") or [],
-            limitations=analysis_data.get("limitations") or [],
-            referenced_foundational_work=analysis_data.get(
-                "referenced_foundational_work"
-            )
-            or [],
         )
 
-        # Dataset nodes & links
-        for dataset in analysis_data.get("datasets_used", []) or []:
-            ds_id = f"dataset_{dataset.lower().replace(' ', '_')}"
-            if ds_id not in nodes_map:
-                nodes_map[ds_id] = GraphNode(id=ds_id, name=dataset, group="dataset")
-            links.append(
-                GraphLink(source=paper_id, target=ds_id, relation="uses_dataset")
+    for row in entities:
+        e_type = row["entity_type"]
+        group = ENTITY_GROUP_MAP.get(e_type, e_type)
+        relation = ENTITY_RELATION_MAP.get(e_type, "related_to")
+        entity_node_id = f"{group}:{row['normalized_value']}"
+
+        if entity_node_id not in nodes_map:
+            nodes_map[entity_node_id] = GraphNode(
+                id=entity_node_id,
+                name=row["display_value"],
+                group=group,
             )
 
-        # Methodology node & links
-        method = analysis_data.get("core_methodology")
-        if isinstance(method, list):
-            method = method[0] if method else None
-        if isinstance(method, str) and method.strip() and method != "Not reported":
-            method_label = method
-            method_id = f"method_{method_label.lower().replace(' ', '_')[:80]}" 
-            if method_id not in nodes_map:
-                nodes_map[method_id] = GraphNode(
-                    id=method_id,
-                    name=method_label,
-                    group="methodology",
-                    core_methodology=method,
-                )
-            links.append(
-                GraphLink(source=paper_id, target=method_id, relation="employs_method")
+        links.append(
+            GraphLink(
+                source=row["paper_id"],
+                target=entity_node_id,
+                relation=relation,
             )
-
-        # Refs
-        for ref in analysis_data.get("referenced_foundational_work", []) or []:
-            ref_id = f"ref_{ref.lower().replace(' ', '_')}"
-            if ref_id not in nodes_map:
-                nodes_map[ref_id] = GraphNode(id=ref_id, name=ref, group="reference")
-            links.append(
-                GraphLink(source=paper_id, target=ref_id, relation="builds_upon")
-            )
+        )
 
     return GraphResponse(nodes=list(nodes_map.values()), links=links)
