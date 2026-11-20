@@ -1,15 +1,25 @@
 import sqlite3
+from pathlib import Path
 from core.paths import DB_PATH
 
-_INIT_DONE = False
+_INITIALIZED_PATHS: set[str] = set()
 
-def connect(db_path=None) -> sqlite3.Connection:
-    global _INIT_DONE
-    conn = sqlite3.connect(db_path or DB_PATH, timeout=5.0, check_same_thread=False)
+def connect(db_path: str | Path | None = None) -> sqlite3.Connection:
+    target = Path(db_path) if db_path is not None else Path(DB_PATH)
+    target_key = str(target)
+
+    if target_key != ":memory:":
+        target.parent.mkdir(parents=True, exist_ok=True)
+
+    conn = sqlite3.connect(target_key, timeout=5.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA busy_timeout = 5000")
-    if not _INIT_DONE:
-        conn.execute("PRAGMA journal_mode = WAL")
-        _INIT_DONE = True
+
+    conn.execute("PRAGMA foreign_keys = ON;")
+    conn.execute("PRAGMA busy_timeout = 5000;")
+    conn.execute("PRAGMA synchronous = NORMAL;")
+
+    if target_key not in _INITIALIZED_PATHS:
+        conn.execute("PRAGMA journal_mode = WAL;")
+        _INITIALIZED_PATHS.add(target_key)
+
     return conn

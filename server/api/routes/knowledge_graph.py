@@ -1,3 +1,4 @@
+from typing import Optional
 from fastapi import APIRouter
 
 from features.knowledge_graphs.graphs import GraphResponse
@@ -6,6 +7,9 @@ from database.deps import Conn
 
 router = APIRouter()
 
-@router.get("/graph")
-def get_knowledge_graph(conn: Conn):
-    return build_knowledge_graph(conn)
+@router.get("/graph", response_model=GraphResponse)
+def get_knowledge_graph(
+    conn: Conn,
+    thread_id: Optional[int],
+):
+    return build_knowledge_graph(conn, thread_id=thread_id)

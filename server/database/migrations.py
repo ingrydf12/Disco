@@ -1,12 +1,8 @@
 import sqlite3
 from core.paths import migrations_dir
 
-def _split_sql(sql: str) -> list[str]:
-    return [s.strip() for s in sql.split(";") if s.strip()]
-
 def migrate(conn: sqlite3.Connection) -> None:
-    cur = conn.cursor()
-    current = cur.execute("PRAGMA user_version").fetchone()[0]
+    current = conn.execute("PRAGMA user_version").fetchone()[0]
 
     files = sorted(
         migrations_dir().glob("*.sql"),
@@ -20,14 +16,13 @@ def migrate(conn: sqlite3.Connection) -> None:
 
         sql = sql_file.read_text(encoding="utf-8")
         try:
-            with conn:
-                for stmt in _split_sql(sql):
-                    conn.execute(stmt)
-                conn.execute(f"PRAGMA user_version = {version}")
+            script = f"BEGIN;\n{sql}\nPRAGMA user_version = {version};\nCOMMIT;"
+            conn.executescript(script)
         except Exception as exc:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
             raise RuntimeError(f"migration {sql_file.name} failed: {exc}") from exc
         current = version
-
 
 def init_db(db_path=None) -> sqlite3.Connection:
     from database.db import connect
