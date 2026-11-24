@@ -1,81 +1,81 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { SigmaContainer, useLoadGraph } from "@react-sigma/core";
-import "@react-sigma/core/lib/react-sigma.min.css";
-import Graph from "graphology";
-import forceAtlas2 from "graphology-layout-forceatlas2";
 import { AiFillCloseSquare } from "react-icons/ai";
+import {
+  IoAdd,
+  IoContractOutline,
+  IoDownloadOutline,
+  IoRemove,
+} from "react-icons/io5";
 import { fetchKnowledgeGraph } from "../services/graphs";
+import { linkEndId, useSigmaGraph } from "../hooks/useGraphsHelper";
 import type { GraphNode, KnowledgeGraphData } from "../types/NodeGraph.types";
-import { GraphInteraction } from "../hooks/useGraphsHelper";
 
-const NODE_COLORS: Record<string, string> = {
-  paper: "#8b5cf6",
-  dataset: "#3b82f6",
-  methodology: "#10b981",
-  reference: "#f59e0b",
+const NODE_META: Record<
+  string,
+  { label: string; color: string; dotClass: string }
+> = {
+  paper: {
+    label: "Artigo Analisado",
+    color: "#8b5cf6",
+    dotClass: "bg-violet-500",
+  },
+  dataset: {
+    label: "Dataset / Base",
+    color: "#3b82f6",
+    dotClass: "bg-blue-500",
+  },
+  methodology: {
+    label: "Metodologia",
+    color: "#10b981",
+    dotClass: "bg-emerald-500",
+  },
+  reference: {
+    label: "Referência Base",
+    color: "#f59e0b",
+    dotClass: "bg-amber-500",
+  },
+  foundational_work: {
+    label: "Trabalho Base / Referência",
+    color: "#f59e0b",
+    dotClass: "bg-amber-500",
+  },
+  concept: {
+    label: "Conceito / Palavra-chave",
+    color: "#ec4899",
+    dotClass: "bg-pink-500",
+  },
+  author: {
+    label: "Autor",
+    color: "#06b6d4",
+    dotClass: "bg-cyan-500",
+  },
 };
-const DEFAULT_COLOR = "#ba1f55";
-const FILTER_TYPES = ["paper", "dataset", "methodology", "reference"] as const;
 
-const NODE_SIZE = 2;
-const LINK_COLOR = "#94a3b8";
+const DEFAULT_META = {
+  label: "Entidade",
+  color: "#ba1f55",
+  dotClass: "bg-rose-600",
+};
 
-interface LoadGraphProps {
-  data: KnowledgeGraphData;
+const FILTER_TYPES = [
+  "paper",
+  "dataset",
+  "methodology",
+  "reference",
+  "foundational_work",
+  "concept",
+  "author",
+] as const;
+
+export interface KnowledgeGraphProps {
+  threadId?: number;
+  refreshKey?: number;
 }
 
-const linkEndId = (end: unknown): string =>
-  typeof end === "object" && end !== null
-    ? (end as { id: string }).id
-    : String(end);
-
-function LoadGraph({ data }: LoadGraphProps) {
-  const loadGraph = useLoadGraph();
-
-  useEffect(() => {
-    const graph = buildGraph(data);
-    loadGraph(graph);
-
-    forceAtlas2.assign(graph, {
-      iterations: 150,
-      settings: forceAtlas2.inferSettings(graph),
-    });
-  }, [data, loadGraph]);
-
-  return null;
-}
-
-function buildGraph(data: KnowledgeGraphData): Graph {
-  const graph = new Graph({ multi: false });
-
-  data.nodes.forEach((n, i) => {
-    const angle = (i / Math.max(1, data.nodes.length)) * Math.PI * 2;
-    graph.addNode(n.id, {
-      x: Math.cos(angle) * 100,
-      y: Math.sin(angle) * 100,
-      size: NODE_SIZE,
-      label: n.name ?? "",
-      color: NODE_COLORS[n.group] ?? DEFAULT_COLOR,
-      group: n.group,
-      raw: n,
-    });
-  });
-
-  data.links.forEach((l, i) => {
-    const s = linkEndId(l.source);
-    const t = linkEndId(l.target);
-    if (!graph.hasNode(s) || !graph.hasNode(t)) return;
-    if (graph.hasEdge(s, t)) return;
-    graph.addEdgeWithKey(`e-${i}`, s, t, {
-      size: 0.8,
-      color: LINK_COLOR,
-    });
-  });
-
-  return graph;
-}
-
-export default function KnowledgeGraph() {
+export default function KnowledgeGraph({
+  threadId,
+  refreshKey = 0,
+}: KnowledgeGraphProps) {
   const [graphData, setGraphData] = useState<KnowledgeGraphData>({
     nodes: [],
     links: [],
@@ -83,42 +83,71 @@ export default function KnowledgeGraph() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeFilters, setActiveFilters] = useState<Set<string>>(
-    new Set(FILTER_TYPES),
+    () => new Set(FILTER_TYPES),
   );
 
   const [hoveredNode, setHoveredNode] = useState<GraphNode | null>(null);
   const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null);
 
   useEffect(() => {
-    fetchKnowledgeGraph()
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+
+    fetchKnowledgeGraph({ threadId, signal: controller.signal })
       .then((data) => {
         setGraphData(data);
         setLoading(false);
       })
-      .catch((err) => {
-        setError(err.message || "Falha ao carregar o grafo.");
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setError(
+          err instanceof Error ? err.message : "Falha ao carregar o grafo.",
+        );
         setLoading(false);
       });
-  }, []);
+
+    return () => controller.abort();
+  }, [threadId, refreshKey]);
 
   const filteredData = useMemo<KnowledgeGraphData>(() => {
     const nodes = graphData.nodes.filter((n) => activeFilters.has(n.group));
-    const ids = new Set(nodes.map((n) => n.id));
+    const ids = new Set(nodes.map((n) => String(n.id)));
     const links = graphData.links.filter(
       (l) => ids.has(linkEndId(l.source)) && ids.has(linkEndId(l.target)),
     );
     return { nodes, links };
   }, [graphData, activeFilters]);
 
+  const getNodeColor = useCallback(
+    (group: string) => (NODE_META[group] ?? DEFAULT_META).color,
+    [],
+  );
+
+  const { containerRef, zoomIn, zoomOut, resetCamera, exportPng } =
+    useSigmaGraph({
+      data: filteredData,
+      getNodeColor,
+      onHover: setHoveredNode,
+      onSelect: setSelectedNode,
+    });
+
+  const visibleFilterTypes = useMemo(() => {
+    const presentGroups = new Set(graphData.nodes.map((n) => n.group));
+    return FILTER_TYPES.filter(
+      (type) =>
+        type !== "foundational_work" || presentGroups.has("foundational_work"),
+    );
+  }, [graphData.nodes]);
+
   const selectedNeighbors = useMemo<GraphNode[]>(() => {
     if (!selectedNode) return [];
-
     const selectedId = String(selectedNode.id);
-
     const ids = new Set<string>();
+
     filteredData.links.forEach((l) => {
-      const s = String(linkEndId(l.source));
-      const t = String(linkEndId(l.target));
+      const s = linkEndId(l.source);
+      const t = linkEndId(l.target);
       if (s === selectedId) ids.add(t);
       if (t === selectedId) ids.add(s);
     });
@@ -128,23 +157,19 @@ export default function KnowledgeGraph() {
 
   useEffect(() => {
     if (!selectedNode) return;
-    if (!filteredData.nodes.some((n) => n.id === selectedNode.id)) {
+    if (
+      !filteredData.nodes.some((n) => String(n.id) === String(selectedNode.id))
+    ) {
       setSelectedNode(null);
     }
   }, [filteredData, selectedNode]);
 
-  const handleHover = useCallback(
-    (n: GraphNode | null) => setHoveredNode(n),
-    [],
-  );
-  const handleSelect = useCallback(
-    (n: GraphNode | null) => setSelectedNode(n),
-    [],
-  );
-
   if (loading) {
     return (
-      <div className="flex justify-center items-center h-125 text-slate-400">
+      <div
+        role="status"
+        className="flex h-full min-h-96 items-center justify-center text-slate-400"
+      >
         Carregando conexões da literatura...
       </div>
     );
@@ -152,7 +177,10 @@ export default function KnowledgeGraph() {
 
   if (error) {
     return (
-      <div className="p-4 border bg-error text-carbon-black rounded-xl text-center">
+      <div
+        role="alert"
+        className="m-4 rounded-xl border bg-error p-4 text-center text-carbon-black"
+      >
         Erro ao carregar o grafo: {error}
       </div>
     );
@@ -160,141 +188,183 @@ export default function KnowledgeGraph() {
 
   if (graphData.nodes.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-125 border border-slate-800 rounded-xl bg-slate-950 text-slate-400 p-6 text-center">
+      <div className="m-4 flex h-full min-h-96 flex-col items-center justify-center rounded-xl border border-slate-800 bg-slate-950 p-6 text-center text-slate-400">
         <p className="text-lg font-medium text-slate-300">
-          Nenhum artigo processado ainda.
+          Nenhum artigo processado neste grupo ainda.
         </p>
-        <p className="text-sm mt-1">
-          Faça o upload de PDFs na aba de análise para construir o grafo
-          automaticamente.
+        <p className="mt-1 text-sm">
+          Faça o upload de PDFs na aba <strong>Analisar Artigos</strong> para
+          construir o grafo automaticamente.
         </p>
       </div>
     );
   }
 
+  const selectedMeta = selectedNode
+    ? (NODE_META[selectedNode.group] ?? DEFAULT_META)
+    : DEFAULT_META;
+
   return (
-    <div className="flex w-full h-full rounded-xl overflow-hidden relative">
-      <div className="absolute inset-0">
-        <SigmaContainer
-          settings={{
-            autoRescale: "once",
-            enableNodeDrag: true,
-            itemSizesReference: "positions",
-            renderEdgeLabels: false,
-          }}
+    <div
+      style={{ transform: "none" }}
+      className="relative flex h-full min-h-115 w-full flex-1 overflow-hidden"
+    >
+      <div
+        ref={containerRef}
+        className="absolute inset-0 h-full w-full cursor-grab"
+      />
+
+      <div
+        role="group"
+        aria-label="Controles de zoom do grafo"
+        className="absolute right-4 bottom-4 z-10 flex flex-col gap-1.5 rounded-xl border border-slate-800/80 bg-chinese-black/90 p-1.5 shadow-lg"
+      >
+        <button
+          type="button"
+          onClick={zoomIn}
+          aria-label="Aproximar zoom"
+          title="Aproximar zoom"
+          className="flex items-center justify-center rounded-lg text-slate-200 transition hover:bg-slate-800 hover:cursor-pointer hover:text-white"
         >
-          <LoadGraph data={filteredData} />
-          <GraphInteraction onHover={handleHover} onSelect={handleSelect} />
-        </SigmaContainer>
+          <IoAdd className="size-8" />
+        </button>
+        <button
+          type="button"
+          onClick={zoomOut}
+          aria-label="Afastar zoom"
+          title="Afastar zoom"
+          className="flex items-center justify-center rounded-lg text-slate-200 transition hover:bg-slate-800 hover:cursor-pointer hover:text-white"
+        >
+          <IoRemove className="size-8" />
+        </button>
+        <button
+          type="button"
+          onClick={resetCamera}
+          aria-label="Centralizar grafo"
+          title="Centralizar grafo"
+          className="flex items-center justify-center rounded-lg text-slate-200 transition hover:bg-slate-800 hover:cursor-pointer hover:text-white"
+        >
+          <IoContractOutline className="size-8" />
+        </button>
+        <button
+          type="button"
+          onClick={exportPng}
+          aria-label="Exportar grafo como imagem PNG"
+          title="Exportar PNG"
+          className="flex items-center justify-center rounded-lg text-slate-200 transition hover:bg-slate-800 hover:cursor-pointer hover:text-white"
+        >
+          <IoDownloadOutline className="size-8" />
+        </button>
       </div>
 
       {hoveredNode && !selectedNode && (
-        <div className="absolute bottom-4 left-4 bg-chinese-black rounded-lg p-3 text-xs text-slate-200 shadow-xl pointer-events-none max-w-xs">
-          <div className="font-semibold text-white mb-1">
+        <div className="pointer-events-none absolute bottom-4 left-4 z-10 max-w-xs rounded-lg border border-slate-700/80 bg-chinese-black/95 p-3 text-xs text-slate-200 shadow-xl">
+          <div className="mb-1 font-semibold text-white">
             {hoveredNode.name}
           </div>
-          <div className="uppercase tracking-wider text-xs text-slate-400">
-            <strong>Tipo:</strong> {hoveredNode.group}
-          </div>
-          <div className="font-mono text-xs text-slate-500 mt-1 truncate">
-            ID: {hoveredNode.id}
+          <div className="text-xs tracking-wider text-slate-400 uppercase">
+            <strong>Tipo:</strong>{" "}
+            {(NODE_META[hoveredNode.group] ?? DEFAULT_META).label}
           </div>
         </div>
       )}
 
-      <div className="absolute top-4 left-4 rounded-md flex flex-col z-10">
-        <div className="bg-chinese-black/60 p-3 text-sm space-y-1.5 pointer-events-none">
-          <div className="font-semibold text-slate-300 mb-1">Legenda</div>
-          {[
-            ["bg-violet-500", "Artigo Analisado"],
-            ["bg-blue-500", "Dataset / Base"],
-            ["bg-emerald-500", "Metodologia"],
-            ["bg-amber-500", "Referência Base"],
-          ].map(([cls, label]) => (
-            <div key={label} className="flex items-center gap-2 text-slate-300">
-              <span className={`w-3 h-3 rounded-full ${cls} inline-block`} />
-              {label}
-            </div>
-          ))}
+      <aside
+        aria-label="Filtros e legenda do grafo"
+        className="absolute top-4 left-4 z-10 rounded-xl border border-slate-800/80 bg-chinese-black/90 p-3 text-sm"
+      >
+        <div className="mb-2 font-semibold text-cool-white">Camadas</div>
+        <div className="space-y-1.5">
+          {visibleFilterTypes.map((type) => {
+            const meta = NODE_META[type] ?? DEFAULT_META;
+            return (
+              <label
+                key={type}
+                className="flex cursor-pointer items-center gap-2 text-xs text-cool-white sm:text-sm"
+              >
+                <input
+                  type="checkbox"
+                  checked={activeFilters.has(type)}
+                  onChange={(e) =>
+                    setActiveFilters((prev) => {
+                      const next = new Set(prev);
+                      if (e.target.checked) next.add(type);
+                      else next.delete(type);
+                      return next;
+                    })
+                  }
+                  className="size-4 accent-interactive-idle"
+                />
+                <span>{meta.label}</span>
+                <span
+                  className={`inline-block size-3 shrink-0 rounded-full ${meta.dotClass}`}
+                />
+              </label>
+            );
+          })}
         </div>
-
-        <div className="bg-chinese-black/60 p-3 text-sm space-y-1.5">
-          <div className="font-semibold text-cool-white mb-1">Filtrar</div>
-          {FILTER_TYPES.map((type) => (
-            <label
-              key={type}
-              className="flex items-center gap-2 text-cool-white cursor-pointer capitalize"
-            >
-              <input
-                type="checkbox"
-                checked={activeFilters.has(type)}
-                onChange={(e) =>
-                  setActiveFilters((prev) => {
-                    const next = new Set(prev);
-                    if (e.target.checked) next.add(type);
-                    else next.delete(type);
-                    return next;
-                  })
-                }
-                className="accent-interactive-idle"
-              />
-              {type}
-            </label>
-          ))}
-        </div>
-      </div>
+      </aside>
 
       {selectedNode && (
-        <div className="absolute right-4 top-4 z-10 w-125  bg-mood-green p-6 flex flex-col gap-3 shadow-xl animate-in slide-in-from-right duration-200 overflow-y-auto rounded-xl">
-          <div className="flex justify-between items-center">
-            <span className="text-xs uppercase tracking-wider px-2.5 py-1 rounded-full bg-bone/50 text-bone font-bold">
-              {selectedNode.group}
+        <aside
+          aria-label="Detalhes do nó selecionado"
+          className="absolute top-4 right-4 z-20 flex max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] flex-col gap-3 overflow-y-auto rounded-lg border border-slate-800 bg-chinese-black/95 p-5 shadow-xl sm:w-96"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="rounded-full bg-active-user/50 px-3 py-1 text-sm font-bold tracking-wider text-white uppercase">
+              {selectedMeta.label}
             </span>
             <button
+              type="button"
               onClick={() => setSelectedNode(null)}
-              className="text-slate-400 hover:text-white text-sm p-1 rounded hover:bg-slate-800 transition"
-              aria-label="Fechar"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-300 transition hover:bg-slate-800 hover:text-white"
+              aria-label="Fechar painel de detalhes"
             >
-              <AiFillCloseSquare className="size-7" />
+              <AiFillCloseSquare className="size-6" />
             </button>
           </div>
 
-          <h3 className="text-base font-bold text-slate-100 leading-snug">
-            ID: {selectedNode.id}
+          <h3 className="text-base leading-snug font-bold text-slate-100">
+            {selectedNode.name || "Sem título"}
           </h3>
-          <p className="text-xs text-slate-400 font-mono wrap-break-word">
-            {selectedNode.name}
-          </p>
 
-          <div className="mt-2">
-            <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+          <div>
+            <h4 className="mb-1.5 text-xs font-semibold tracking-wider text-slate-300 uppercase">
               Conexões ({selectedNeighbors.length})
             </h4>
             {selectedNeighbors.length === 0 ? (
-              <p className="text-xs text-slate-500 italic">
+              <p className="text-xs italic text-slate-400">
                 Sem conexões visíveis com os filtros selecionados.
               </p>
             ) : (
-              <ul className="space-y-1.5">
-                {selectedNeighbors.map((n) => (
-                  <li
-                    key={n.id}
-                    onClick={() => setSelectedNode(n)}
-                    className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer hover:text-white hover:bg-slate-800 px-2 py-1 rounded transition-colors"
-                  >
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{
-                        backgroundColor: NODE_COLORS[n.group] ?? DEFAULT_COLOR,
-                      }}
-                    />
-                    <span className="truncate"> {(n.group).toUpperCase()}: {n.name}</span>
-                  </li>
-                ))}
+              <ul className="space-y-1">
+                {selectedNeighbors.map((n) => {
+                  const neighborMeta = NODE_META[n.group] ?? DEFAULT_META;
+                  return (
+                    <li key={n.id}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedNode(n)}
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-slate-200 transition-colors hover:bg-slate-800 hover:cursor-pointer hover:text-white"
+                      >
+                        <span
+                          className="size-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: neighborMeta.color }}
+                        />
+                        <span className="truncate">
+                          <strong className="text-slate-400">
+                            {neighborMeta.label}:
+                          </strong>{" "}
+                          {n.name}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
-        </div>
+        </aside>
       )}
     </div>
   );

@@ -13,7 +13,7 @@
 
 > Preciso instalar as dependências do projeto para rodar?
 
-Não. Você pode usar o produto por meio da instalação do aplicativo (presente nos assets do repositório como .exe); A única coisa que você precisa instalar antes de rodar é o modelo `qwen2.5:7b` por meio do Ollama.
+Não. Você pode usar o produto por meio da instalação do aplicativo (presente nos assets do repositório como .exe); A única coisa que você precisa instalar antes de rodar é o modelo `qwen2.5:7b` por meio do Ollama, o próprio aplicativo mostra o passo a passo ao abrir.
 
 ## Referências usadas para realização do projeto
 
@@ -23,4 +23,6 @@ Não. Você pode usar o produto por meio da instalação do aplicativo (presente
 
 [3] Tipos de revisão de literatura. Disponível em: https://www.ip.usp.br/site/biblioteca/revisao-de-literatura/. Acesso em 10 nov 2026.
 
-**Nota**: Esse trabalho tem auxílio de Inteligencia Artificial, Gemini e Maritaca SabIA-5, para otimização de partes do código, apoio e revisão de prompts para eficácia do projeto e auxílio em teste automatizado na parte da API da aplicação. Deepseek foi utilizado para revisão de regras de React como gerenciamento de estados e hooks otimizados para visualização dos grafos com a biblioteca previamente escolhida.
+[4] Ollama Models. Disponível em: https://oneuptime.com/blog/post/2026-02-02-ollama-model-management/view. Acesso em 17 nov 2026.
+
+**Nota**: Esse trabalho tem auxílio de Inteligencia Artificial, Gemini e Maritaca SabIA-5, para otimização de partes do código, apoio e revisão de prompts para eficácia do projeto e auxílio em teste automatizado na parte da API da aplicação. Deepseek-R1 e Gemini Hydrogen foi utilizado para revisão de regras de React como gerenciamento de estados e hooks otimizados para visualização dos grafos com a biblioteca previamente escolhida.

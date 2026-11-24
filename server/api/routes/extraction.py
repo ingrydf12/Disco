@@ -3,6 +3,7 @@ import json
 from typing import Optional
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
+import httpx
 
 from core.repositories.chat_history_repository import link_paper
 from core.repositories.paper_repository import (
@@ -168,10 +169,39 @@ async def extract_paper_stream(
 
         except asyncio.CancelledError:
             raise
+        # review
+        except httpx.ConnectError:
+            yield format_sse({
+                "status": "error",
+                "code": "OLLAMA_OFFLINE",
+                "message": "O Ollama não está em execução neste computador.",
+                "action": "Abra o aplicativo Ollama ou execute 'ollama serve' no terminal e tente novamente.",
+            })
+        except httpx.ReadTimeout:
+            yield format_sse({
+                "status": "error",
+                "code": "OLLAMA_TIMEOUT",
+                "message": "O modelo local demorou demais para responder.",
+                "action": "Verifique se outro modelo pesado está carregado ou tente um artigo menor.",
+            })
         except HTTPException as exc:
-            yield format_sse({"status": "error", "message": str(exc.detail)})
+            detail = exc.detail if isinstance(exc.detail, dict) else {"message": str(exc.detail)}
+            yield format_sse({"status": "error", **detail})
         except Exception as exc:
-            yield format_sse({"status": "error", "message": str(exc)})
+            msg = str(exc)
+            if "11434" in msg or "Connection refused" in msg or "ConnectError" in msg:
+                yield format_sse({
+                    "status": "error",
+                    "code": "OLLAMA_OFFLINE",
+                    "message": "Não foi possível conectar ao Ollama (porta 11434).",
+                    "action": "Inicie o Ollama neste computador e tente novamente.",
+                })
+            else:
+                yield format_sse({
+                    "status": "error",
+                    "code": "EXTRACTION_ERROR",
+                    "message": msg or "Ocorreu um erro inesperado durante a extração.",
+                })
 
     return StreamingResponse(
         event_generator(),

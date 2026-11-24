@@ -53,3 +53,12 @@ pids
 debug.log
 TODO.md
 .aider*
+
+# builds artifacts
+build
+dist
+
+*.Cargo.lock
+
+# pasta que deve ser criada no client para colocar o sidecar final da api
+binaries 

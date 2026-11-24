@@ -3,30 +3,54 @@ import { apiFetch } from "./api";
 
 const TIMEOUT_MS = 15_000;
 
-export async function fetchKnowledgeGraph(
-  signal?: AbortSignal,
-): Promise<KnowledgeGraphData> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+export interface FetchGraphOptions {
+  threadId?: number;
+  signal?: AbortSignal;
+}
 
-  if (signal) {
-    if (signal.aborted) controller.abort();
-    else signal.addEventListener("abort", () => controller.abort(), { once: true });
-  }
+export async function fetchKnowledgeGraph({
+  threadId,
+  signal,
+}: FetchGraphOptions = {}): Promise<KnowledgeGraphData> {
+  const timeoutController = new AbortController();
+  const timeout = setTimeout(() => timeoutController.abort(), TIMEOUT_MS);
+
+  const combinedSignal = signal
+    ? AbortSignal.any([signal, timeoutController.signal])
+    : timeoutController.signal;
+
+  const query = threadId !== undefined ? `?thread_id=${threadId}` : "";
 
   try {
-    const response = await apiFetch("/graph", {
-      signal: controller.signal,
+    const response = await apiFetch(`/graph${query}`, {
+      signal: combinedSignal,
       headers: { Accept: "application/json" },
     });
 
     if (!response.ok) {
-      throw new Error(
-        `Falha ao carregar o grafo: ${response.status} ${response.statusText}`,
-      );
+      let detail = `Erro ${response.status} ao carregar o grafo.`;
+      try {
+        const errBody = (await response.json()) as {
+          detail?: string | { message?: string; action?: string };
+        };
+        if (typeof errBody.detail === "string") {
+          detail = errBody.detail;
+        } else if (errBody.detail?.message) {
+          detail = errBody.detail.action
+            ? `${errBody.detail.message} ${errBody.detail.action}`
+            : errBody.detail.message;
+        }
+      } catch {
+        // mensagem da API padrao
+      }
+      throw new Error(detail);
     }
 
-    return (await response.json()) as KnowledgeGraphData;
+    const data = (await response.json()) as Partial<KnowledgeGraphData>;
+    return {
+      nodes: Array.isArray(data.nodes) ? data.nodes : [],
+      links: Array.isArray(data.links) ? data.links : [],
+    };
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
       if (signal?.aborted) throw err;
