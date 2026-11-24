@@ -1,5 +1,4 @@
 @theme inline {
-  --color-mood-green: #1a202c;
   --color-hover-container: #0f1219;
   --color-vampire-black: #292b3a;
   --color-chinese-black: #0e191d;
@@ -7,15 +6,37 @@
 
   --color-mirai: #ba1f55;
 
-  --color-warn: #dda835;
-  --color-error: #dd4635;
+  --color-warn: #F7D578;
+  --color-warn-btn-bg: #572604;
+  --color-warn-btn-bg-hover: #281304;
+  --color-warn-text: #5F2607;
+
+  --color-checking: #B0B1F8;
+
+  --color-error: #FB5050;
   --color-platinum: #bbcac7;
 
-  --color-rubik-blue: #182b4b;
-  --color-midnight-purple: #2b1b40;
-  --color-carbon-black: #1b191a;
-  --color-bone: #e8dfd0;
+  --color-midnight-purple: #723dbf;
+  --color-active-user: #ec3f8e;
 
-  --color-interactive-idle: #00fdba;
+  --color-bra-green: #0b5c74;
+  --color-interactive-idle: #C6F47B;
   --color-cool-white: #d0e6fd;
+  --color-cool-purple: #9b87ff;
+
+  --color-surface: #1c1f22;
+  --color-surface-elevated: #25292d;
+  --color-border: #32373d;
+
+  --color-ink-primary: #f1f3f5;
+  --color-ink-muted: #949ba3;
+
+  --color-accent-green: #2fb380;
+  --color-accent-green-soft: #8ce6c3;
+
+  --color-accent-blue: #3b82f6;
+  --color-accent-blue-soft: #93c5fd;
+
+  --color-accent-pink: #ec3f8e;
+  --color-accent-pink-soft: #f9a8d4;
 }

@@ -1,24 +1,24 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Nekolabs",
-  "version": "0.1.0",
-  "identifier": "com.tauri.dev",
+  "productName": "disco",
+  "version": "1.0.0",
+  "identifier": "com.disco.ingryd",
   "build": {
     "frontendDist": "../build",
     "devUrl": "http://localhost:5173",
-    "beforeDevCommand": "pnpm run dev",
-    "beforeBuildCommand": "pnpm run build"
+    "beforeDevCommand": "pnpm run dev:web",
+    "beforeBuildCommand": "pnpm run build:web"
   },
   "app": {
-    "windows": [{ "title": "Nekolabs", "width": 1200, "height": 800 }],
+    "windows": [{ "title": "Disco", "width": 1200, "height": 800 }],
     "security": {
       "csp": null
     }
   },
   "bundle": {
     "active": true,
-    "targets": "all",
-    "externalBin": ["binaries/nekolabs-api"],
+    "targets": ["nsis", "appimage", "deb"],
+    "externalBin": ["binaries/disco-robot-api"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -26,11 +26,18 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "android": {
-      "debugApplicationIdSuffix": ".debug"
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "linux": {
+      "deb": {
+        "depends": []
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
     }
-  },
-  "plugins": {
-    "shell": { "open": false }
   }
 }

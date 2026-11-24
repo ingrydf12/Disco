@@ -2,16 +2,17 @@ export const REVIEW_TYPES = {
   narrative: {
     label: "Narrativa",
     description:
-      "Revisão descritiva e qualitativa da literatura, boa para identificar tendências e lacunas no conhecimento atual",
+      "Revisão descritiva e qualitativa da literatura, boa para identificar tendências e lacunas no conhecimento atual.",
   },
   investigative: {
     label: "Investigativa",
-    description: "Análise crítica com foco em evidências.",
+    description:
+      "Análise crítica e técnica com foco em evidências, arquitetura, métricas e detalhamento metodológico.",
   },
   systematic: {
     label: "Sistemática",
     description:
-      "Protocolo estruturado e reprodutível, resumo imparcial e abrangente da literatura disponível",
+      "Protocolo estruturado e reprodutível (estilo PRISMA), com síntese imparcial e quantitativa da literatura.",
   },
 } as const;
 

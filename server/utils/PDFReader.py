@@ -14,7 +14,7 @@ async def _read_pdf(file: UploadFile) -> bytes:
         if total > MAX_PDF_BYTES:
             raise HTTPException(
                 status_code=413,
-                detail=f"PDF maior que {MAX_PDF_BYTES // (1024 * 1024)} MB.",
+                detail=f"PDF enviado foi maior que {MAX_PDF_BYTES // (1024 * 1024)} MB.",
             )
         chunks.append(chunk)
 

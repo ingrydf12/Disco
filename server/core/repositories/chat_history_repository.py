@@ -4,6 +4,7 @@ from typing import Any, Optional
 from schemas.HistoryReponseType import ChatMessage
 from schemas.LiteratureReviewType import ReviewType
 
+
 def create_thread(
     conn: sqlite3.Connection,
     title: Optional[str] = None,
@@ -33,6 +34,7 @@ def create_thread(
     result = dict(row)
     result["paper_count"] = 0
     return result
+
 
 def append_message(
     conn: sqlite3.Connection,
@@ -70,6 +72,7 @@ def append_message(
             ),
         )
     return int(cur.lastrowid)
+
 
 def load_thread(conn: sqlite3.Connection, thread_id: int) -> dict[str, Any]:
     row = conn.execute(
@@ -151,6 +154,7 @@ def load_thread(conn: sqlite3.Connection, thread_id: int) -> dict[str, Any]:
         "papers": papers_summary,
     }
 
+
 def list_threads(
     conn: sqlite3.Connection,
     include_archived: bool = False,
@@ -179,6 +183,7 @@ def list_threads(
         result.append(item)
     return result
 
+
 def link_paper(
     conn: sqlite3.Connection,
     thread_id: int,
@@ -195,3 +200,60 @@ def link_paper(
             """,
             (thread_id, paper_id, run_id),
         )
+
+
+def rename_thread(
+    conn: sqlite3.Connection,
+    thread_id: int,
+    title: str,
+) -> dict[str, Any]:
+    clean_title = title.strip()
+    if not clean_title:
+        raise ValueError("O título do grupo não pode ser vazio.")
+
+    with conn:
+        cur = conn.execute(
+            """
+            UPDATE chat_thread
+            SET title = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+            WHERE id = ?
+            """,
+            (clean_title, thread_id),
+        )
+        if cur.rowcount == 0:
+            raise KeyError(f"thread {thread_id} não encontrada")
+
+    row = conn.execute(
+        """
+        SELECT
+            t.id,
+            t.title,
+            t.review_type,
+            t.archived,
+            t.created_at,
+            t.updated_at,
+            COUNT(ctp.paper_id) AS paper_count
+        FROM chat_thread t
+        LEFT JOIN chat_thread_paper ctp ON ctp.thread_id = t.id
+        WHERE t.id = ?
+        GROUP BY t.id
+        """,
+        (thread_id,),
+    ).fetchone()
+
+    result = dict(row)
+    result["archived"] = bool(result["archived"])
+    return result
+
+
+def delete_thread(
+    conn: sqlite3.Connection,
+    thread_id: int,
+) -> None:
+    with conn:
+        cur = conn.execute(
+            "DELETE FROM chat_thread WHERE id = ?",
+            (thread_id,),
+        )
+        if cur.rowcount == 0:
+            raise KeyError(f"thread {thread_id} não encontrada")
