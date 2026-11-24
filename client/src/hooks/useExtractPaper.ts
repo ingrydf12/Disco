@@ -13,9 +13,32 @@ interface UseExtractPaperResult {
   status: string;
   result: PaperAnalysis | null;
   error: ExtractionError | null;
-  run: (file: File, reviewType: ReviewType) => Promise<void>;
+  run: (
+    file: File,
+    reviewType: ReviewType,
+    threadId?: number,
+  ) => Promise<PaperAnalysis | null>;
   cancel: () => void;
   reset: () => void;
+}
+
+function hasSemanticContent(data: PaperAnalysis | null): boolean {
+  if (!data) return false;
+
+  const semanticFields: unknown[] = [
+    data.title,
+    data.authors,
+    data.core_methodology,
+    data.concepts_and_keywords,
+    data.datasets_used,
+    data.main_findings,
+    data.limitations,
+    data.referenced_foundational_work,
+  ];
+
+  return semanticFields.some(
+    (v) => v != null && v !== "" && (!Array.isArray(v) || v.length > 0),
+  );
 }
 
 export function useExtractPaper(): UseExtractPaperResult {
@@ -26,59 +49,80 @@ export function useExtractPaper(): UseExtractPaperResult {
 
   const abortRef = useRef<AbortController | null>(null);
 
-  const run = useCallback(async (file: File, reviewType: ReviewType) => {
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
+  const run = useCallback(
+    async (
+      file: File,
+      reviewType: ReviewType,
+      threadId?: number,
+    ): Promise<PaperAnalysis | null> => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
 
-    setLoading(true);
-    setError(null);
-    setResult(null);
-    setStatus("");
+      setLoading(true);
+      setError(null);
+      setResult(null);
+      setStatus("Iniciando leitura do documento...");
 
-    try {
-      const data = await extractPaperWithStream({
-        file,
-        reviewType,
-        onProgress: (msg) => {
-          if (abortRef.current === controller) setStatus(msg);
-        },
-        signal: controller.signal,
-      });
-
-      if (abortRef.current !== controller) return;
-
-      const isEmpty =
-        !data ||
-        Object.values(data).every(
-          (v) => v == null || v === "" || (Array.isArray(v) && v.length === 0),
-        );
-
-      if (isEmpty) {
-        setError({
-          title: "Extração vazia",
-          description:
-            "Nenhum campo extraído. Tente outro PDF ou verifique o Ollama.",
+      try {
+        const data = await extractPaperWithStream({
+          file,
+          reviewType,
+          threadId,
+          onProgress: (msg, fromCache) => {
+            if (abortRef.current === controller) {
+              setStatus(fromCache ? `${msg} (cache local)` : msg);
+            }
+          },
+          signal: controller.signal,
         });
-      } else {
+
+        if (abortRef.current !== controller) return null;
+
+        if (!hasSemanticContent(data)) {
+          setError({
+            title: "Extração vazia",
+            description:
+              "Nenhum campo semântico foi extraído. Tente outro PDF ou verifique o Ollama.",
+          });
+          setStatus("");
+          return null;
+        }
+
         setResult(data);
+        setStatus(
+          data.from_cache
+            ? "Análise carregada do cache local."
+            : "Análise concluída com sucesso.",
+        );
+        return data;
+      } catch (err: unknown) {
+        if (abortRef.current !== controller) return null;
+
+        if (err instanceof DOMException && err.name === "AbortError") {
+          setStatus("Análise cancelada pelo usuário.");
+          return null;
+        }
+
+        const message =
+          err instanceof Error ? err.message : "Ocorreu um erro inesperado";
+        setError({ title: "Falha na extração", description: message });
+        setStatus("");
+        return null;
+      } finally {
+        if (abortRef.current === controller) {
+          setLoading(false);
+        }
       }
-    } catch (err: unknown) {
-      if (abortRef.current !== controller) return;
-      const message =
-        err instanceof Error ? err.message : "Ocorreu um erro inesperado";
-      setError({ title: "Falha na extração", description: message });
-    } finally {
-      if (abortRef.current === controller) {
-        setLoading(false);
-      }
-    }
-  }, []);
+    },
+    [],
+  );
 
   const cancel = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
     setLoading(false);
+    setStatus("Análise cancelada pelo usuário.");
   }, []);
 
   const reset = useCallback(() => {
@@ -90,7 +134,6 @@ export function useExtractPaper(): UseExtractPaperResult {
     setError(null);
   }, []);
 
-  // cleanup
   useEffect(() => {
     return () => {
       abortRef.current?.abort();

@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import KnowledgeGraph from "./components/KnowledgeGraph";
 import { RobotIcon } from "./assets/robot-solid";
 import { InteractiveChat } from "./screens/InteractiveChat";
 import { IoMenu } from "react-icons/io5";
-import { AiFillCloseSquare } from "react-icons/ai";
+import type { ReviewType } from "./types/LiteratureReviewType.types";
+import { HistorySidebar } from "./components/HistoryThreads";
+import { useThreadsContext } from "./contexts/ThreadsContext";
 
 const tabs = [
   { id: "upload", label: "Analisar Artigos" },
@@ -12,32 +14,57 @@ const tabs = [
 
 type TabId = (typeof tabs)[number]["id"];
 
+export interface ThreadSummary {
+  id: number;
+  title: string | null;
+  review_type: ReviewType;
+  paper_count: number;
+  updated_at: string;
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState<TabId>(tabs[0].id);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<TabId>("upload");
+  const [graphVersion, setGraphVersion] = useState(0);
+
+  const {
+    activeThreadId,
+    sidebarOpen,
+    setSidebarOpen,
+    loadThreads,
+    ensureThread,
+  } = useThreadsContext();
+
+  const handleAnalysisComplete = useCallback(() => {
+    void loadThreads();
+    setGraphVersion((v) => v + 1);
+  }, [loadThreads]);
 
   return (
-    <div className="flex flex-col h-full min-h-0 w-full overflow-hidden bg-vampire-black">
-      <header className="shrink-0 border-b border-platinum/40 bg-vampire-black px-3 sm:px-6 py-3 sm:py-4 flex justify-between items-center gap-3">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-dark-green">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-platinum/40 bg-vampire-black px-3 py-3 z-10 sm:px-6 sm:py-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <button
             type="button"
             aria-label={sidebarOpen ? "Fechar histórico" : "Abrir histórico"}
             aria-expanded={sidebarOpen}
             aria-controls="sidebar-history"
-            onClick={() => setSidebarOpen((v) => !v)}
+            onClick={() => setSidebarOpen(!sidebarOpen)}
             className="md:hidden shrink-0 p-2 rounded-lg bg-slate-900 text-slate-300 hover:text-white transition"
           >
-            <IoMenu />
+            <IoMenu className="size-5" />
           </button>
 
           <RobotIcon size={32} color="#fafafa" />
+          <span className="hidden font-semibold tracking-tight text-cool-white sm:inline">
+            {import.meta.env.APP_NAME}
+          </span>
         </div>
 
         <div
           role="tablist"
+          aria-label="Modos de visualização"
           aria-orientation="horizontal"
-          className="flex flex-row gap-2 overflow-x-auto min-w-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex min-w-0 flex-row gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {tabs.map((tab) => (
             <button
@@ -48,10 +75,10 @@ export default function App() {
               aria-selected={activeTab === tab.id}
               aria-controls={`panel-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
-              className={`shrink-0 px-3 sm:px-4 py-2 rounded-lg hover:cursor-pointer text-xs sm:text-sm font-medium whitespace-nowrap transition ${
+              className={`min-h-11 shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium transition hover:cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 sm:px-4 sm:text-sm ${
                 activeTab === tab.id
                   ? "bg-interactive-idle text-black"
-                  : "bg-slate-900 text-slate-400 hover:text-white"
+                  : "bg-slate-900 text-slate-300 hover:text-white"
               }`}
             >
               {tab.label}
@@ -60,56 +87,58 @@ export default function App() {
         </div>
       </header>
 
-      <div className="flex flex-1 size-full relative">
+      <div className="relative flex min-h-0 flex-1 w-full">
         {sidebarOpen && (
           <button
             type="button"
             aria-label="Fechar histórico"
             onClick={() => setSidebarOpen(false)}
-            className="md:hidden absolute inset-0 z-20 bg-black/50"
+            className="absolute inset-0 z-20 bg-black/60 md:hidden"
           />
         )}
 
-        <aside
-          id="sidebar-history"
-          role="tablist"
-          aria-orientation="vertical"
-          className={`
-            z-30 bg-vampire-black border-platinum/40 p-4 overflow-y-auto
-            absolute inset-y-0 left-0 w-64 border-r
-            transform transition-transform duration-200 ease-out
-            ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
-            md:static md:translate-x-0 md:shrink-0
-          `}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-cool-white font-bold">Histórico</h2>
-            <button
-              type="button"
-              aria-label="Fechar histórico"
-              onClick={() => setSidebarOpen(false)}
-              className="md:hidden text-slate-400 hover:text-white p-1"
-            >
-              <AiFillCloseSquare className="size-7" />
-            </button>
-          </div>
-        </aside>
+        <HistorySidebar />
 
-        <main
-          role="tabpanel"
-          id={`panel-${activeTab}`}
-          aria-labelledby={`tab-${activeTab}`}
-          className={`flex flex-col h-full min-h-0 w-full flex-1 overflow-hidden ${
-            activeTab === "upload" ? "overflow-y-auto" : "overflow-hidden"
-          }`}
-        >
-          <div
-            className={`flex h-full min-h-0 w-full max-w-full flex-col overflow-hidden overscroll-none ${
-              activeTab === "upload" ? "items-center" : ""
-            }`}
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-vampire-black">
+          <section
+            role="tabpanel"
+            id="panel-upload"
+            aria-labelledby="tab-upload"
+            hidden={activeTab !== "upload"}
+            className={
+              activeTab === "upload"
+                ? "flex min-h-0 flex-1 flex-col items-center overflow-y-auto p-4 sm:p-6"
+                : "hidden"
+            }
           >
-            {activeTab === "upload" ? <InteractiveChat /> : <KnowledgeGraph />}
-          </div>
+            <div className="relative z-10 flex w-full flex-col items-center">
+              <InteractiveChat
+                threadId={activeThreadId}
+                refreshKey={graphVersion}
+                onEnsureThread={ensureThread}
+                onAnalysisComplete={handleAnalysisComplete}
+              />
+            </div>
+          </section>
+
+          <section
+            role="tabpanel"
+            id="panel-graph"
+            aria-labelledby="tab-graph"
+            hidden={activeTab !== "graph"}
+            className={
+              activeTab === "graph"
+                ? "flex min-h-0 flex-1 flex-col overflow-hidden"
+                : "hidden"
+            }
+          >
+            {activeTab === "graph" && (
+              <KnowledgeGraph
+                threadId={activeThreadId}
+                refreshKey={graphVersion}
+              />
+            )}
+          </section>
         </main>
       </div>
     </div>

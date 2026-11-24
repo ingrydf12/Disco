@@ -10,6 +10,6 @@ router = APIRouter()
 @router.get("/graph", response_model=GraphResponse)
 def get_knowledge_graph(
     conn: Conn,
-    thread_id: Optional[int],
+    thread_id: Optional[int] = None,
 ):
     return build_knowledge_graph(conn, thread_id=thread_id)

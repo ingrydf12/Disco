@@ -1,25 +1,23 @@
 const isTauri = "__TAURI_INTERNALS__" in window;
 
-let cachedBase: string | null = null;
-let cachedToken: string | null = null;
-
 interface ApiConfig {
   baseUrl: string;
   token: string | null;
 }
 
-async function getApiConfig(): Promise<ApiConfig> {
-  if (cachedBase) {
-    return { baseUrl: cachedBase, token: cachedToken };
-  }
+let configPromise: Promise<ApiConfig> | null = null;
 
+async function resolveApiConfig(): Promise<ApiConfig> {
   if (isTauri) {
     const { invoke } = await import("@tauri-apps/api/core");
-    const port = await invoke<number>("get_api_port");
-    const token = await invoke<string>("get_api_token");
-    cachedBase = `http://127.0.0.1:${port}`;
-    cachedToken = token;
-    return { baseUrl: cachedBase, token: cachedToken };
+    const [port, token] = await Promise.all([
+      invoke<number>("get_api_port"),
+      invoke<string>("get_api_token"),
+    ]);
+    return {
+      baseUrl: `http://127.0.0.1:${port}`,
+      token,
+    };
   }
 
   if (!import.meta.env.DEV) {
@@ -31,16 +29,34 @@ async function getApiConfig(): Promise<ApiConfig> {
   if (!["localhost", "127.0.0.1"].includes(parsed.hostname)) {
     throw new Error("Dev API must point to localhost");
   }
-  cachedBase = devUrl;
-  cachedToken = null;
-  return { baseUrl: cachedBase, token: null };
+
+  return { baseUrl: devUrl, token: null };
 }
 
-export async function apiFetch(path: string, init?: RequestInit) {
+async function getApiConfig(): Promise<ApiConfig> {
+  if (!configPromise) {
+    configPromise = resolveApiConfig().catch((err) => {
+      configPromise = null;
+      throw err;
+    });
+  }
+  return configPromise;
+}
+
+export function resetApiConfig(): void {
+  configPromise = null;
+}
+
+export async function apiFetch(
+  path: string,
+  init?: RequestInit,
+): Promise<Response> {
   const { baseUrl, token } = await getApiConfig();
 
   const headers = new Headers(init?.headers);
-  if (token) headers.set("X-Api-Token", token);
+  if (token) {
+    headers.set("X-Api-Token", token);
+  }
 
   if (
     init?.body &&
@@ -50,9 +66,21 @@ export async function apiFetch(path: string, init?: RequestInit) {
     headers.set("Content-Type", "application/json");
   }
 
-  const res = await fetch(`${baseUrl}${path}`, { ...init, headers });
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const res = await fetch(`${baseUrl}${normalizedPath}`, { ...init, headers });
+
   if (!res.ok) {
-    throw new Error(`API ${res.status}: ${res.statusText}`);
+    let detail = res.statusText;
+    try {
+      const errorBody = await res.json();
+      if (typeof errorBody?.detail === "string") {
+        detail = errorBody.detail;
+      }
+    } catch {
+      // statusText
+    }
+    throw new Error(`API ${res.status}: ${detail}`);
   }
+
   return res;
 }

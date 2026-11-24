@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FileUpload,
   FileUploadDropzone,
@@ -15,98 +15,233 @@ import { AiOutlineUpload, AiFillCloseSquare } from "react-icons/ai";
 import { useExtractPaper } from "../hooks/useExtractPaper";
 import { type ReviewType } from "../types/LiteratureReviewType.types";
 import { AnalysisResult } from "../components/AnalysisResult";
+import { apiFetch } from "../services/api";
+import { ThreadSummaryCard } from "../components/ThreadSummary";
+import type { ThreadDetail } from "../types/ChatHistory.types";
+import type { PaperAnalysis } from "../types/PaperAnalysis.types";
+import { OllamaStatusUser } from "../components/OllamaStatusUser";
+import { useOllamaStatusContext } from "../contexts/OllamaRunningContext";
 
-const DEFAULT_REVIEW_TYPE: ReviewType = "investigative";
+const DEFAULT_REVIEW_TYPE: ReviewType = "narrative";
+const MAX_FILE_SIZE_MB = 8;
+const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 
 interface UploadRejection {
   title: string;
   description: string;
 }
 
-export const InteractiveChat = () => {
+export interface InteractiveChatProps {
+  threadId?: number;
+  refreshKey?: number;
+  onEnsureThread?: (
+    suggestedTitle: string,
+    reviewType: ReviewType,
+  ) => Promise<number | undefined>;
+  onAnalysisComplete?: (paperId: string, usedThreadId?: number) => void;
+}
+
+export const InteractiveChat = ({
+  threadId,
+  onEnsureThread,
+  onAnalysisComplete,
+}: InteractiveChatProps) => {
   const [files, setFiles] = useState<File[]>([]);
   const [reviewType, setReviewType] = useState<ReviewType>(DEFAULT_REVIEW_TYPE);
   const [rejection, setRejection] = useState<UploadRejection | null>(null);
+  const [threadDetail, setThreadDetail] = useState<ThreadDetail | null>(null);
+  const [loadingThread, setLoadingThread] = useState(false);
+  const [selectedHistoryResult, setSelectedHistoryResult] =
+    useState<PaperAnalysis | null>(null);
+  const { modelRunning, isOllamaReady, recheck } = useOllamaStatusContext();
 
-  const { loading, status, result, error, run, cancel } = useExtractPaper();
+  const fetchThreadDetail = useCallback(
+    async (id: number, signal?: AbortSignal) => {
+      setLoadingThread(true);
+      try {
+        const res = await apiFetch(`/history/${id}`, {
+          signal,
+          cache: "no-store",
+        });
+        const data = (await res.json()) as ThreadDetail;
+        if (!signal?.aborted) {
+          setThreadDetail(data);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        console.warn(
+          "[InteractiveChat] Falha ao carregar resumo da thread:",
+          err,
+        );
+        setThreadDetail(null);
+      } finally {
+        if (!signal?.aborted) {
+          setLoadingThread(false);
+        }
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    setSelectedHistoryResult(null);
+
+    if (threadId === undefined) {
+      setThreadDetail(null);
+      setLoadingThread(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    void fetchThreadDetail(threadId, controller.signal);
+
+    return () => {
+      controller.abort();
+    };
+  }, [threadId, fetchThreadDetail]);
+
+  const { loading, status, result, error, run, cancel, reset } =
+    useExtractPaper();
+  const skipNextThreadResetRef = useRef(false);
+
+  useEffect(() => {
+    if (skipNextThreadResetRef.current) {
+      skipNextThreadResetRef.current = false;
+      return;
+    }
+    setFiles([]);
+    setRejection(null);
+    reset();
+  }, [threadId, reset]);
 
   const onFileReject = useCallback((file: File, message: string) => {
     const truncatedName =
-      file.name.length > 20 ? `${file.name.slice(0, 20)}...` : file.name;
+      file.name.length > 24 ? `${file.name.slice(0, 24)}...` : file.name;
     setRejection({
       title: message,
       description: `${truncatedName} foi rejeitado`,
     });
   }, []);
 
-  const handleFilesChange = useCallback((next: File[]) => {
-    setFiles(next);
-    if (next.length > 0) setRejection(null);
-  }, []);
+  const handleFilesChange = useCallback(
+    (next: File[]) => {
+      setFiles(next);
+      setRejection(null);
+      reset();
+    },
+    [reset],
+  );
 
-  const handleRunExtraction = () => {
+  const handleRunExtraction = async () => {
     const file = files[0];
     if (!file) return;
-    void run(file, reviewType);
+
+    let targetThreadId = threadId;
+
+    // cria um grupo de analises automaticamente quando o usuário inicia o upload sem criar o grupo
+    if (targetThreadId === undefined && onEnsureThread) {
+      const cleanName = file.name.replace(/\.pdf$/i, "");
+      targetThreadId = await onEnsureThread(cleanName, reviewType);
+      if (targetThreadId !== undefined) {
+        skipNextThreadResetRef.current = true;
+      }
+    }
+
+    const extracted = await run(file, reviewType, targetThreadId);
+    if (extracted?.paper_id) {
+      onAnalysisComplete?.(extracted.paper_id, targetThreadId);
+    }
   };
 
   const canSubmit = files.length > 0 && !loading;
+  const displayedResult = result ?? selectedHistoryResult;
 
   return (
-    <div className="flex size-full max-w-2xl flex-col gap-5 items-center justify-center">
-      <FileUpload
-        maxFiles={1}
-        maxSize={8 * 1024 * 1024}
-        className="w-full text-cool-white gap-5 transition-colors hover:cursor-pointer"
-        value={files}
-        onValueChange={handleFilesChange}
-        onFileReject={onFileReject}
-        accept=".pdf"
+    <div className="my-auto flex w-full max-w-3xl flex-col items-center gap-5 py-2">
+      <OllamaStatusUser modelRunning={modelRunning} onRetry={recheck} />
+      <ThreadSummaryCard
+        loading={loadingThread}
+        selectedPaperId={displayedResult?.paper_id ?? null}
+        onSelectPaperAnalysis={(analysis) => {
+          reset();
+          setSelectedHistoryResult(analysis);
+        }}
+        thread={threadDetail}
+      />
+      <div
+        className={
+          !isOllamaReady
+            ? "pointer-events-none w-full opacity-50 cursor-not-allowed"
+            : "size-full"
+        }
       >
-        <FileUploadDropzone>
-          <div className="flex flex-col items-center gap-1 text-center ">
-            <div className="flex items-center justify-center rounded-full border p-2.5">
-              <AiOutlineUpload className="size-6 text-muted-foreground" />
+        <FileUpload
+          maxFiles={1}
+          maxSize={MAX_FILE_SIZE_BYTES}
+          disabled={loading}
+          className="w-full gap-5 text-cool-white transition-colors hover:cursor-pointer"
+          value={files}
+          onValueChange={handleFilesChange}
+          onFileReject={onFileReject}
+          accept=".pdf,application/pdf"
+        >
+          <FileUploadDropzone>
+            <div className="flex flex-col items-center gap-1 text-center">
+              <div className="flex items-center justify-center rounded-full border p-2.5">
+                <AiOutlineUpload className="size-6 text-muted-foreground" />
+              </div>
+              <p className="text-sm font-medium">
+                Arraste e solte arquivos aqui
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Ou clique para procurar (1 arquivo por vez, máx. de{" "}
+                {MAX_FILE_SIZE_MB}MB)
+              </p>
             </div>
-            <p className="text-sm font-medium">Arraste e solte arquivos aqui</p>
-            <p className="text-xs text-muted-foreground">
-              Ou clique para procurar (1 arquivo por vez, máx. de 5MB)
-            </p>
-          </div>
-          <FileUploadTrigger
-            render={(props) => (
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-2 w-fit"
-                {...props}
+            <FileUploadTrigger
+              render={(props) => (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-2 w-fit"
+                  disabled={loading}
+                  {...props}
+                >
+                  Navegar pelos arquivos
+                </Button>
+              )}
+            />
+          </FileUploadDropzone>
+
+          <FileUploadList>
+            {files.map((file, index) => (
+              <FileUploadItem
+                key={`${file.name}-${file.size}-${index}`}
+                value={file}
               >
-                Navegar pelos arquivos
-              </Button>
-            )}
-          />
-        </FileUploadDropzone>
-        <FileUploadList>
-          {files.map((file, index) => (
-            <FileUploadItem key={`${file.name}-${index}`} value={file}>
-              <FileUploadItemPreview />
-              <FileUploadItemMetadata />
-              <FileUploadItemDelete
-                render={(props) => (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="p-5 text-red-500"
-                    {...props}
-                  >
-                    <AiFillCloseSquare className="size-7" />
-                  </Button>
-                )}
-              />
-            </FileUploadItem>
-          ))}
-        </FileUploadList>
-      </FileUpload>
+                <FileUploadItemPreview />
+                <FileUploadItemMetadata />
+                <FileUploadItemDelete
+                  render={(props) => (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      disabled={loading}
+                      aria-label={`Remover arquivo ${file.name}`}
+                      className="min-size-15 text-error"
+                      {...props}
+                    >
+                      <AiFillCloseSquare className="size-6" />
+                    </Button>
+                  )}
+                />
+              </FileUploadItem>
+            ))}
+          </FileUploadList>
+        </FileUpload>
+      </div>
 
       <SelectReviewType
         value={reviewType}
@@ -118,7 +253,7 @@ export const InteractiveChat = () => {
         {rejection && (
           <div
             role="alert"
-            className="p-3 rounded-lg border bg-warn text-sm flex items-start justify-between gap-3"
+            className="flex items-start justify-between gap-3 rounded-lg border bg-warn p-3 text-sm"
           >
             <div>
               <strong>{rejection.title}:</strong> {rejection.description}
@@ -126,45 +261,49 @@ export const InteractiveChat = () => {
             <button
               type="button"
               onClick={() => setRejection(null)}
-              className="text-amber-900 hover:text-amber-950"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-amber-900 hover:text-amber-950 focus-visible:outline-2 focus-visible:outline-offset-2"
               aria-label="Fechar aviso"
             >
-              <AiFillCloseSquare className="size-7 rounded-lg" />
+              <AiFillCloseSquare className="size-6" />
             </button>
           </div>
         )}
       </div>
-
       <button
+        type="button"
         onClick={loading ? cancel : handleRunExtraction}
         disabled={!canSubmit && !loading}
-        className="w-full py-2 bg-interactive-idle text-carbon-black rounded-lg hover:cursor-pointer font-medium disabled:opacity-50"
+        aria-busy={loading}
+        className={`w-full min-h-11 rounded-lg py-2 font-medium transition-colors hover:cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+          loading
+            ? "bg-error text-white hover:bg-red-700"
+            : "bg-interactive-idle text-carbon-black"
+        }`}
       >
-        {loading ? "Em processamento..." : "Analisar artigo"}
+        {loading ? "Cancelar análise" : "Analisar artigo"}
       </button>
-
       <div aria-live="polite" className="w-full">
         {error && (
-          <div role="alert" className="p-3 rounded-lg bg-error text-sm">
+          <div role="alert" className="rounded-lg bg-error p-3 text-sm">
             <strong>{error.title}:</strong> {error.description}
           </div>
         )}
       </div>
-
       <div aria-live="polite" className="w-full">
         {status && (
-          <div role="progressbar" className="p-3 rounded-lg bg-white text-sm">
+          <div role="status" className="rounded-lg bg-white p-3 text-sm">
             <strong>Status:</strong> {status}
           </div>
         )}
       </div>
-
-      {result && (
+      {displayedResult && (
         <AnalysisResult
-          result={result}
+          result={displayedResult}
           showEmpty
           labels={{
+            year: "Ano",
             core_methodology: "Metodologia",
+            concepts_and_keywords: "Conceitos-chave",
             main_findings: "Principais achados",
             limitations: "Limitações",
             datasets_used: "Datasets",
@@ -177,7 +316,15 @@ export const InteractiveChat = () => {
             "limitations",
             "referenced_foundational_work",
           ]}
-          hidden={["id", "created_at", "updated_at", "raw"]}
+          hidden={[
+            "id",
+            "paper_id",
+            "review_type",
+            "from_cache",
+            "created_at",
+            "updated_at",
+            "raw",
+          ]}
         />
       )}
     </div>
