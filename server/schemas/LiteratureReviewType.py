@@ -41,7 +41,7 @@ SCHEMAS: dict[ReviewType, ReviewSchema] = {
             ),
         }
     ),
-    ReviewType.INVESTIGATIVE: ReviewSchema(
+    ReviewType.INTEGRATIVE: ReviewSchema(
         fields={
             **_COMMON_METADATA_FIELDS,
             "core_methodology": FieldSpec(
@@ -139,15 +139,16 @@ PROMPTS: dict[ReviewType, str] = {
         "(6) 'limitations': note conceptual gaps or open questions identified by the authors. "
         f"{_JSON_DISCIPLINE_RULES}"
     ),
-    ReviewType.INVESTIGATIVE: (
-        "You are a technical research auditor and computer scientist dissecting the engineering mechanics of a paper. "
-        "Extract concrete technical details: "
-        "(1) 'core_methodology': detail the algorithmic pipeline, model architecture, hyperparameters, and hardware/software stack; "
-        "(2) 'concepts_and_keywords': extract specific algorithms, architectures, and technical methods; "
-        "(3) 'datasets_used': list exact dataset and benchmark names; "
-        "(4) 'referenced_foundational_work': list baseline models, prior algorithms, or foundational papers directly compared or built upon (e.g., 'Author et al., Year'); "
-        "(5) 'main_findings': report exact benchmark scores, metrics, speedups, or error rates with numbers; "
-        "(6) 'limitations': identify computational bottlenecks, edge cases, or scaling constraints. "
+    ReviewType.INTEGRATIVE: (
+        "You are an academic research synthesizer conducting an integrative literature review "
+        "that combines theoretical and empirical studies across diverse methodologies. "
+        "Extract structured methodological and technical evidence: "
+        "(1) 'core_methodology': describe the study design, theoretical or algorithmic approach, and analytical/technical pipeline; "
+        "(2) 'concepts_and_keywords': extract core theoretical constructs, algorithms, and methodological terms; "
+        "(3) 'datasets_used': list empirical data sources, corpora, or benchmarks analyzed; "
+        "(4) 'referenced_foundational_work': identify foundational theories, baseline methods, or key studies integrated (e.g., 'Author et al., Year'); "
+        "(5) 'main_findings': synthesize empirical results, performance metrics, and conceptual conclusions; "
+        "(6) 'limitations': identify methodological gaps, constraints, or areas of controversy. "
         f"{_JSON_DISCIPLINE_RULES}"
     ),
     ReviewType.SYSTEMATIC: (
