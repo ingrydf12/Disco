@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { extractPaperWithStream } from "../services/extract";
 import type { PaperAnalysis } from "@/types/PaperAnalysis.types";
 import type { ReviewType } from "@/types/LiteratureReviewType.types";
+import { useSoundNotification } from "./useSoundNotification";
 
 interface ExtractionError {
   title: string;
@@ -46,6 +47,7 @@ export function useExtractPaper(): UseExtractPaperResult {
   const [status, setStatus] = useState("");
   const [result, setResult] = useState<PaperAnalysis | null>(null);
   const [error, setError] = useState<ExtractionError | null>(null);
+  const { playSound } = useSoundNotification();
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -86,10 +88,12 @@ export function useExtractPaper(): UseExtractPaperResult {
               "Nenhum campo semântico foi extraído. Tente outro PDF ou verifique o Ollama.",
           });
           setStatus("");
+          playSound("error");
           return null;
         }
 
         setResult(data);
+        playSound("success");
         setStatus(
           data.from_cache
             ? "Análise carregada do cache local."
@@ -108,6 +112,7 @@ export function useExtractPaper(): UseExtractPaperResult {
           err instanceof Error ? err.message : "Ocorreu um erro inesperado";
         setError({ title: "Falha na extração", description: message });
         setStatus("");
+        playSound("error");
         return null;
       } finally {
         if (abortRef.current === controller) {

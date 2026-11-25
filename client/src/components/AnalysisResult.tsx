@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { FaRobot } from "react-icons/fa";
 import { IoCheckmark, IoCopyOutline } from "react-icons/io5";
 import {
   REVIEW_TYPES,
@@ -12,6 +11,7 @@ import {
   verifyEmpty,
   type ResultFieldMap,
 } from "../utils/copyMarkdownResult";
+import { DiscoIcon } from "../assets/disco-icon";
 
 interface ResultCardProps {
   result: Record<string, unknown> | null;
@@ -165,22 +165,28 @@ export function AnalysisResult({
         transition={{ duration: 0.22, ease: "easeOut" }}
         className="w-full space-y-4 rounded-md bg-chinese-black p-4 text-soft-white shadow-lg sm:p-5"
       >
-        <header className="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
-          <div className="min-w-0 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-800/90 px-2 py-0.5 text-xs font-medium text-interactive-idle">
-                <FaRobot aria-hidden="true" className="size-3.5" />
-                Extração finalizada com <strong>SUCESSO</strong>
-              </span>
-              {reviewLabel && (
-                <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-300">
-                  Tipo: {reviewLabel}
-                </span>
-              )}
+        <header className="flex items-start justify-between gap-4 border-b border-slate-800 pb-3">
+          <div className="flex min-w-0 flex-1 items-start gap-3.5 sm:gap-4">
+            <div className="shrink-0 pt-0.5">
+              <DiscoIcon aria-hidden="true" size={64} variant="nice" />
             </div>
-            <h3 className="text-lg font-bold leading-snug text-white sm:text-xl">
-              {title}
-            </h3>
+
+            <div className="flex min-w-0 flex-1 flex-col items-start space-y-1.5 text-left">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold uppercase tracking-wide text-interactive-idle sm:text-base">
+                  Extração completa
+                </span>
+                {reviewLabel && (
+                  <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-300">
+                    Tipo: {reviewLabel}
+                  </span>
+                )}
+              </div>
+
+              <h3 className="text-lg font-bold leading-snug text-white sm:text-xl">
+                {title}
+              </h3>
+            </div>
           </div>
 
           <button
@@ -188,7 +194,7 @@ export function AnalysisResult({
             onClick={handleCopyMarkdown}
             aria-label="Copiar ficha em Markdown"
             title="Copiar ficha em Markdown"
-            className="flex p-3 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 hover:cursor-pointer"
+            className="flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-xs font-medium text-slate-300 transition hover:cursor-pointer hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {copied ? (
               <>

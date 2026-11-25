@@ -21,6 +21,7 @@ from utils.PDFReader import _read_pdf
 
 router = APIRouter()
 
+
 def _as_dict(obj) -> dict:
     if isinstance(obj, dict):
         return obj
@@ -30,15 +31,17 @@ def _as_dict(obj) -> dict:
         return obj.dict()
     raise TypeError(f"extract_paper retornou {type(obj)!r}; esperado dict ou Pydantic")
 
+
 def format_sse(data: dict) -> str:
     return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
+
 
 @router.post("/extract")
 async def extract_paper_stream(
     request: Request,
     conn: Conn,
     file: UploadFile = File(...),
-    review_type: ReviewType = Form(ReviewType.INVESTIGATIVE),
+    review_type: ReviewType = Form(ReviewType.INTEGRATIVE),
     thread_id: Optional[int] = Form(default=None),
     max_pages: int = Form(8),
     force_refresh: bool = Form(default=False),
@@ -123,6 +126,8 @@ async def extract_paper_stream(
             paper_dict["review_type"] = review_type.value
             if not paper_dict.get("title"):
                 paper_dict["title"] = filename
+            if not paper_dict.get("year") and extracted_doc.metadata_year:
+                paper_dict["year"] = extracted_doc.metadata_year
 
             if _is_empty(paper_dict):
                 yield format_sse(
@@ -169,39 +174,51 @@ async def extract_paper_stream(
 
         except asyncio.CancelledError:
             raise
-        # review
-        except httpx.ConnectError:
-            yield format_sse({
-                "status": "error",
-                "code": "OLLAMA_OFFLINE",
-                "message": "O Ollama não está em execução neste computador.",
-                "action": "Abra o aplicativo Ollama ou execute 'ollama serve' no terminal e tente novamente.",
-            })
+        except ValueError as exc:
+            yield format_sse(
+                {
+                    "status": "error",
+                    "code": "INVALID_PDF",
+                    "message": str(exc),
+                    "action": "Envie um arquivo PDF com camada de texto selecionável (não apenas imagem escaneada).",
+                }
+            )
         except httpx.ReadTimeout:
-            yield format_sse({
-                "status": "error",
-                "code": "OLLAMA_TIMEOUT",
-                "message": "O modelo local demorou demais para responder.",
-                "action": "Verifique se outro modelo pesado está carregado ou tente um artigo menor.",
-            })
+            yield format_sse(
+                {
+                    "status": "error",
+                    "code": "OLLAMA_TIMEOUT",
+                    "message": "O modelo local demorou demais para responder.",
+                    "action": "Verifique se outro modelo pesado está carregado ou tente um artigo menor.",
+                }
+            )
         except HTTPException as exc:
-            detail = exc.detail if isinstance(exc.detail, dict) else {"message": str(exc.detail)}
+            detail = (
+                exc.detail
+                if isinstance(exc.detail, dict)
+                else {"message": str(exc.detail)}
+            )
             yield format_sse({"status": "error", **detail})
         except Exception as exc:
             msg = str(exc)
             if "11434" in msg or "Connection refused" in msg or "ConnectError" in msg:
-                yield format_sse({
-                    "status": "error",
-                    "code": "OLLAMA_OFFLINE",
-                    "message": "Não foi possível conectar ao Ollama (porta 11434).",
-                    "action": "Inicie o Ollama neste computador e tente novamente.",
-                })
+                yield format_sse(
+                    {
+                        "status": "error",
+                        "code": "OLLAMA_OFFLINE",
+                        "message": "Não foi possível conectar ao Ollama (porta 11434).",
+                        "action": "Inicie o Ollama neste computador e tente novamente.",
+                    }
+                )
             else:
-                yield format_sse({
-                    "status": "error",
-                    "code": "EXTRACTION_ERROR",
-                    "message": msg or "Ocorreu um erro inesperado durante a extração.",
-                })
+                yield format_sse(
+                    {
+                        "status": "error",
+                        "code": "EXTRACTION_ERROR",
+                        "message": msg
+                        or "Ocorreu um erro inesperado durante a extração.",
+                    }
+                )
 
     return StreamingResponse(
         event_generator(),

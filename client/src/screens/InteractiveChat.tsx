@@ -21,6 +21,7 @@ import type { ThreadDetail } from "../types/ChatHistory.types";
 import type { PaperAnalysis } from "../types/PaperAnalysis.types";
 import { OllamaStatusUser } from "../components/OllamaStatusUser";
 import { useOllamaStatusContext } from "../contexts/OllamaRunningContext";
+import { DiscoIcon } from "../assets/disco-icon";
 
 const DEFAULT_REVIEW_TYPE: ReviewType = "narrative";
 const MAX_FILE_SIZE_MB = 8;
@@ -59,21 +60,16 @@ export const InteractiveChat = ({
     async (id: number, signal?: AbortSignal) => {
       setLoadingThread(true);
       try {
-        const res = await apiFetch(`/history/${id}`, {
-          signal,
-          cache: "no-store",
-        });
-        const data = (await res.json()) as ThreadDetail;
+        const res = await apiFetch(`/history/${id}`, { signal });
+        if (!res.ok) throw new Error(`Erro ${res.status}`);
+        const detail = (await res.json()) as ThreadDetail;
         if (!signal?.aborted) {
-          setThreadDetail(data);
+          setThreadDetail(detail);
         }
       } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        console.warn(
-          "[InteractiveChat] Falha ao carregar resumo da thread:",
-          err,
-        );
-        setThreadDetail(null);
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
       } finally {
         if (!signal?.aborted) {
           setLoadingThread(false);
@@ -82,6 +78,14 @@ export const InteractiveChat = ({
     },
     [],
   );
+
+  useEffect(() => {
+    if (threadId === undefined) {
+      setThreadDetail(null);
+      return;
+    }
+    void fetchThreadDetail(threadId);
+  }, [threadId, fetchThreadDetail]);
 
   useEffect(() => {
     setSelectedHistoryResult(null);
@@ -149,6 +153,13 @@ export const InteractiveChat = ({
 
     const extracted = await run(file, reviewType, targetThreadId);
     if (extracted?.paper_id) {
+      setFiles([]);
+      setRejection(null);
+
+      if (targetThreadId !== undefined) {
+        await fetchThreadDetail(targetThreadId);
+      }
+
       onAnalysisComplete?.(extracted.paper_id, targetThreadId);
     }
   };
@@ -285,6 +296,7 @@ export const InteractiveChat = ({
       <div aria-live="polite" className="w-full">
         {error && (
           <div role="alert" className="rounded-lg bg-error p-3 text-sm">
+            <DiscoIcon size={7.5} variant="failed" />
             <strong>{error.title}:</strong> {error.description}
           </div>
         )}

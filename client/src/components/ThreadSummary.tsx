@@ -61,7 +61,7 @@ export function ThreadSummaryCard({
     >
       <div className="flex flex-wrap items-center justify-between gap-5 border-b border-border pb-2">
         <div>
-          <h2 className="text-xl font-semibold text-ink-primary">
+          <h2 className="text-lg font-semibold text-ink-primary">
             Grupo: <b>{thread.title || `Grupo #${thread.id}`}</b>
           </h2>
           <p className="text-xs text-ink-muted">
@@ -86,7 +86,7 @@ export function ThreadSummaryCard({
               {aggregatedTags.datasets.map((ds) => (
                 <span
                   key={`ds-${ds}`}
-                  className="rounded-full border border-accent-blue/45 bg-accent-blue/20 px-2.5 py-0.5 text-sm text-accent-blue-soft"
+                  className="rounded-full border border-accent-blue/45 bg-accent-blue/20 px-2.5 py-0.5 text-xs text-accent-blue-soft"
                 >
                   Dataset: {ds}
                 </span>
@@ -94,7 +94,7 @@ export function ThreadSummaryCard({
               {aggregatedTags.concepts.map((concept) => (
                 <span
                   key={`c-${concept}`}
-                  className="rounded-full border border-accent-pink/45 bg-accent-pink/20 px-2.5 py-0.5 text-sm text-accent-pink-soft"
+                  className="rounded-full border border-accent-pink/45 bg-accent-pink/20 px-2.5 py-0.5 text-xs text-accent-pink-soft"
                 >
                   {concept}
                 </span>
@@ -103,7 +103,7 @@ export function ThreadSummaryCard({
           )}
 
           <div className="space-y-2">
-            <p className="text-sm font-semibold tracking-wider text-slate-400 uppercase">
+            <p className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
               Artigos (clique para rever o resumo)
             </p>
             <ul className="space-y-2">

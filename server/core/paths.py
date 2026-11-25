@@ -1,9 +1,9 @@
 import os, sys
 from pathlib import Path
 
-APP_NAME = "Nekolabs"
+APP_NAME = "Disco"
 
-# DB.ARCH: gera uma pasta exclusiva do app no Users/USUARIO/AppData/Local/Nekolabs
+# DB.ARCH: gera uma pasta exclusiva do app no Users/USUARIO/AppData/Local/Disco
 # Lá fica armazenado o .db do aplicativo com extracoes ja feitas (papeis) e historico
 # Assim, quando o usuario abrir o aplicativo, ele puxa o database existente e popula com os dados no front
 def app_data_dir() -> Path:
@@ -17,7 +17,7 @@ def app_data_dir() -> Path:
     d.mkdir(parents=True, exist_ok=True)
     return d
 
-DB_PATH = app_data_dir() / "nekolabs.db"
+DB_PATH = app_data_dir() / "disco.db"
 
 def migrations_dir() -> Path:
     base = getattr(sys, "_MEIPASS", None)

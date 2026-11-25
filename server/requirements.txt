@@ -6,4 +6,3 @@ langchain-ollama
 pydantic
 pymupdf
 pyinstaller
-sqlite3

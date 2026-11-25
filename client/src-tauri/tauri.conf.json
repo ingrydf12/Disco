@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "disco",
+  "productName": "Disco",
   "version": "1.0.0",
   "identifier": "com.disco.ingryd",
   "build": {
@@ -10,7 +10,7 @@
     "beforeBuildCommand": "pnpm run build:web"
   },
   "app": {
-    "windows": [{ "title": "Disco", "width": 1200, "height": 800 }],
+    "windows": [{ "title": "Disco", "width": 1200, "height": 800, "dragDropEnabled": false }],
     "security": {
       "csp": null
     }

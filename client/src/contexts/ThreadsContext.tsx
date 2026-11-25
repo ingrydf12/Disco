@@ -44,6 +44,7 @@ interface ThreadsContextValue {
   invalidateThreadCache: (threadId?: number) => void;
   handleCreateThread: () => Promise<void>;
   handleSelectThread: (id: number) => void;
+  clearActiveThread: () => void;
   ensureThread: (
     suggestedTitle: string,
     reviewType: string,
@@ -53,7 +54,6 @@ interface ThreadsContextValue {
 }
 
 const STORAGE_THREADS_KEY = "disco:cache:threads:v1";
-const STORAGE_ACTIVE_ID_KEY = "disco:cache:active_thread_id:v1";
 
 function readCachedThreads(): ThreadSummary[] {
   try {
@@ -66,31 +66,14 @@ function readCachedThreads(): ThreadSummary[] {
   }
 }
 
-function readCachedActiveId(
-  fallbackThreads: ThreadSummary[],
-): number | undefined {
-  try {
-    const raw = localStorage.getItem(STORAGE_ACTIVE_ID_KEY);
-    if (raw) {
-      const id = Number(raw);
-      if (Number.isFinite(id) && fallbackThreads.some((t) => t.id === id)) {
-        return id;
-      }
-    }
-  } catch {
-    // erro silencioso
-  }
-  return fallbackThreads[0]?.id;
-}
-
 const ThreadsContext = createContext<ThreadsContextValue | null>(null);
 
 export function ThreadsProvider({ children }: { children: ReactNode }) {
   const initialCached = useMemo(() => readCachedThreads(), []);
 
   const [threads, setThreads] = useState<ThreadSummary[]>(initialCached);
-  const [activeThreadId, setActiveThreadId] = useState<number | undefined>(() =>
-    readCachedActiveId(initialCached),
+  const [activeThreadId, setActiveThreadId] = useState<number | undefined>(
+    undefined,
   );
   const [activeThreadDetail, setActiveThreadDetail] =
     useState<ThreadDetail | null>(null);
@@ -110,18 +93,6 @@ export function ThreadsProvider({ children }: { children: ReactNode }) {
     }
   }, [threads]);
 
-  useEffect(() => {
-    try {
-      if (activeThreadId !== undefined) {
-        localStorage.setItem(STORAGE_ACTIVE_ID_KEY, String(activeThreadId));
-      } else {
-        localStorage.removeItem(STORAGE_ACTIVE_ID_KEY);
-      }
-    } catch {
-      // ignora erro de storage
-    }
-  }, [activeThreadId]);
-
   const loadThreads = useCallback(async () => {
     const maxAttempts = 8;
 
@@ -135,7 +106,7 @@ export function ThreadsProvider({ children }: { children: ReactNode }) {
           if (prev !== undefined && data.some((t) => t.id === prev)) {
             return prev;
           }
-          return data[0]?.id;
+          return undefined;
         });
         setIsInitialLoading(false);
         return;
@@ -221,6 +192,12 @@ export function ThreadsProvider({ children }: { children: ReactNode }) {
 
   const handleSelectThread = useCallback((id: number) => {
     setActiveThreadId(id);
+    setSidebarOpen(false);
+  }, []);
+
+  const clearActiveThread = useCallback(() => {
+    setActiveThreadId(undefined);
+    setActiveThreadDetail(null);
     setSidebarOpen(false);
   }, []);
 
@@ -310,11 +287,9 @@ export function ThreadsProvider({ children }: { children: ReactNode }) {
 
     detailCacheRef.current.delete(threadId);
 
-    setActiveThreadId((prevActive) => {
-      if (prevActive !== threadId) return prevActive;
-      const remaining = snapshot.filter((t) => t.id !== threadId);
-      return remaining[0]?.id;
-    });
+    setActiveThreadId((prevActive) =>
+      prevActive === threadId ? undefined : prevActive,
+    );
 
     try {
       await apiFetch(`/history/${threadId}`, {
@@ -341,6 +316,7 @@ export function ThreadsProvider({ children }: { children: ReactNode }) {
       invalidateThreadCache,
       handleCreateThread,
       handleSelectThread,
+      clearActiveThread,
       ensureThread,
       handleRenameThread,
       handleDeleteThread,
@@ -358,6 +334,7 @@ export function ThreadsProvider({ children }: { children: ReactNode }) {
       invalidateThreadCache,
       handleCreateThread,
       handleSelectThread,
+      clearActiveThread,
       ensureThread,
       handleRenameThread,
       handleDeleteThread,

@@ -18,8 +18,9 @@ async def get_structured_llm(force_refresh: bool = False):
         llm = ChatOllama(
             model=model_name,
             base_url="http://127.0.0.1:11434",
-            temperature=0.0,
+            temperature=0.1,
             num_ctx=8192,
+            num_predict=2048,
             keep_alive="30s",
         )
         _cached_structured_llm = llm.with_structured_output(

@@ -21,23 +21,29 @@ _ANALYSIS_CACHE: Dict[Tuple[str, ReviewType], PaperAnalysis] = {}
 BASE_EXTRACTION_RULES = (
     "\n\nStrict Extraction Rules:\n"
     "1. Rely ONLY on the provided text. Do not infer or extrapolate missing facts.\n"
-    "2. If a field has no explicit evidence in the text (e.g., no datasets used), "
-    'return an empty list [] or empty string "" (or null for year). NEVER output "N/A" or "None".\n'
-    "3. Keep 'concepts_and_keywords' and 'datasets_used' concise and canonical (e.g., 'XGBoost', 'Devign') "
-    "to enable accurate knowledge graph linking.\n"
-    "4. Extract 'year' as a 4-digit integer from publication headers/footers or metadata if present, else null.\n"
-    "5. Extract 'concepts_and_keywords' with key technical methods, models, architectures, and domain terms.\n"
-    "6. For 'referenced_foundational_work': identify the key cited papers, baselines, and standards that the study "
-    "builds upon or compares against, and ALWAYS resolve in-text citations (such as '[12]' or 'Zhang et al., 2022') "
-    "using the full bibliographic entry from the References/Bibliography section at the end of the text.\n"
-    "   - Format each entry with complete metadata when available: "
+    "2. Priority focus — extract rich, accurate content for these three core pillars:\n"
+    "   - 'main_findings' (REQUIRED, 3 to 6 concise bullet points): Synthesize WHAT the paper discovered, proved, "
+    "or proposed (empirical results, performance/efficiency gains, proposed architectures/taxonomies, and main conclusions "
+    "from the Abstract, Results, and Conclusion). Must NEVER be empty if the paper presents findings or contributions.\n"
+    "   - 'limitations' (2 to 5 items): Extract explicit threats to validity, scope boundaries, open challenges, or "
+    "technical constraints acknowledged by the authors (do not complain about missing sample size in surveys or theoretical papers).\n"
+    "   - 'referenced_foundational_work' (4 to 8 items): Identify key cited papers, baselines, and standards that the study "
+    "builds upon or compares against, resolving in-text citations (e.g., '[12]', 'Zhang et al., 2022') against the "
+    "References/Bibliography section at the end of the text.\n"
+    "3. Format each 'referenced_foundational_work' entry with complete metadata when available: "
     "'Authors (Year). Full Paper Title. Venue/Journal' "
-    "(e.g., 'Steenhoek, B., Rahman, M. M., Jiles, R., & Le, W. (2023). An Empirical Study of Deep Learning Models for Vulnerability Detection. ICSE').\n"
-    "   - NEVER output bare 'Author et al.' without the paper title and year unless the full entry is completely absent from the text.\n"
+    "(e.g., 'Steenhoek, B., Rahman, M. M., Jiles, R., & Le, W. (2023). An Empirical Study of Deep Learning Models for Vulnerability Detection. ICSE'). "
+    "NEVER output bare 'Author et al.' without title and year unless completely absent from the text.\n"
+    "4. Keep 'core_methodology' focused strictly on HOW the study was conducted (methods, tools, experimental setup) — "
+    "do NOT copy the same sentences into 'main_findings'.\n"
+    "5. Keep 'concepts_and_keywords' and 'datasets_used' concise and canonical (e.g., 'XGBoost', 'Devign') "
+    "to enable accurate knowledge graph linking.\n"
+    "6. Extract 'year' as a 4-digit integer from headers, footers, copyright lines, or arXiv IDs if present, else null. "
+    "For other missing optional fields, return [] or \"\". NEVER output \"N/A\" or \"None\".\n"
     "7. Output valid JSON matching ALL keys of the requested schema:\n"
-    '   {{"title": str|null, "year": int|null, "authors": [str], "core_methodology": str, '
-    '"concepts_and_keywords": [str], "datasets_used": [str], "main_findings": [str], '
-    '"limitations": [str], "referenced_foundational_work": [str]}}'
+    '   {{"title": str|null, "year": int|null, "authors": [str], "main_findings": [str], '
+    '"limitations": [str], "referenced_foundational_work": [str], "core_methodology": str, '
+    '"concepts_and_keywords": [str], "datasets_used": [str]}}'
 )
 
 _REFERENCES_HEADER_RE = re.compile(
