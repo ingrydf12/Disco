@@ -16,5 +16,5 @@ class ReviewSchema:
 
 class ReviewType(str, Enum):
     NARRATIVE = "narrative"
-    INVESTIGATIVE = "investigative"
+    INTEGRATIVE = "integrative"
     SYSTEMATIC = "systematic"
