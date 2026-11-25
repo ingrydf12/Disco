@@ -72,10 +72,10 @@ fn main() {
 
             let sidecar = app
                 .shell()
-                .sidecar("neko-api")?
-                .env("NEKO_DB", db_path.to_string_lossy().to_string())
-                .env("NEKO_PORT", port.to_string())
-                .env("NEKO_API_TOKEN", &token);
+                .sidecar("disco-robot-api")?
+                .env("DISCO_DB", db_path.to_string_lossy().to_string())
+                .env("DISCO_PORT", port.to_string())
+                .env("DISCO_API_TOKEN", &token);
 
             let (mut rx, child) = sidecar.spawn()?;
 

@@ -35,7 +35,7 @@ migrate(conn)
 
 if __name__ == "__main__":
     is_frozen = getattr(sys, "frozen", False)
-    port = int(os.getenv("NEKO_PORT", "8000"))
+    port = int(os.getenv("DISCO_PORT", "8000"))
 
     if is_frozen:
         # prod

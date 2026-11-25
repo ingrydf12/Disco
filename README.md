@@ -1,3 +1,7 @@
+# DISCO
+
+**Disco:** Assistente de Revisão de Literatura Científica Verde Baseado em Orquestração Local de Modelos de Linguagem de Pesos Abertos
+
 ## Requisitos
 
 - Embedding database: O usuário pode visualizar o histórico de análises feitas dentro do aplicativo, que será armazenado após finalizar a sessão do usuário ou a criação de uma nova análise, salvando a mais recente antes da criação;

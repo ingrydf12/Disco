@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import KnowledgeGraph from "./components/KnowledgeGraph";
-import { RobotIcon } from "./assets/robot-solid";
+import { DiscoIcon } from "./assets/disco-icon";
 import { InteractiveChat } from "./screens/InteractiveChat";
 import { IoMenu } from "react-icons/io5";
 import type { ReviewType } from "./types/LiteratureReviewType.types";
@@ -54,9 +54,9 @@ export default function App() {
             <IoMenu className="size-5" />
           </button>
 
-          <RobotIcon size={32} color="#fafafa" />
-          <span className="hidden font-semibold tracking-tight text-cool-white sm:inline">
-            {import.meta.env.APP_NAME}
+          <DiscoIcon size={32} />
+          <span className="hidden font-display text-xl font-bold tracking-wide text-cool-white sm:inline">
+            {import.meta.env.VITE_APP_NAME}
           </span>
         </div>
 

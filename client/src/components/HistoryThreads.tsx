@@ -51,7 +51,7 @@ export function HistorySidebar() {
           absolute inset-y-0 left-0 z-30 flex w-64 max-w-md flex-col overflow-hidden border-r border-platinum/40 bg-vampire-black p-3
           transform transition-transform duration-200 ease-out
           ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
-          md:static md:w-56 md:max-w-none md:translate-x-0 md:shrink-0 lg:w-md
+          md:static md:w-56 md:max-w-none md:translate-x-0 md:shrink-0 lg:w-sm
         `}
       >
         <div className="mb-3 flex items-center justify-between gap-2">
