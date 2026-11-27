@@ -10,7 +10,14 @@
     "beforeBuildCommand": "pnpm run build:web"
   },
   "app": {
-    "windows": [{ "title": "Disco", "width": 1200, "height": 800, "dragDropEnabled": false }],
+    "windows": [
+      {
+        "title": "Disco",
+        "width": 1200,
+        "height": 800,
+        "dragDropEnabled": false
+      }
+    ],
     "security": {
       "csp": null
     }
@@ -23,8 +30,7 @@
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
-      "icons/icon.icns",
-      "icons/icon.ico"
+      "icons/disco-default.ico"
     ],
     "windows": {
       "nsis": {

@@ -54,10 +54,12 @@ export default function App() {
             <IoMenu className="size-5" />
           </button>
 
-          <DiscoIcon size={32} />
-          <span className="hidden font-display text-xl font-bold tracking-wide text-cool-white sm:inline">
-            {import.meta.env.VITE_APP_NAME}
-          </span>
+          <div className="flex items-center gap-2">
+            <DiscoIcon size={36} />
+            <span className="hidden font-display text-2xl uppercase font-bold tracking-wide sm:inline bg-linear-to-b from-white to-platinum bg-clip-text text-transparent">
+              {import.meta.env.VITE_APP_NAME}
+            </span>
+          </div>
         </div>
 
         <div

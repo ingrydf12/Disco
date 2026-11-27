@@ -38,10 +38,10 @@ export function OllamaStatusUser({
             <code className="rounded bg-amber-500/60 px-1.5 py-0.5 font-mono">
               ollama serve
             </code>
-            ) no terminal.
+            ) no terminal ou cmd do seu sistema.
           </li>
           <li>
-            Garanta que o modelo de uso dessa versão do {import.meta.env.VITE_APP_NAME} esteja baixado:{" "}
+            Garanta que o modelo de uso padrão dessa versão do {import.meta.env.VITE_APP_NAME} esteja baixado:{" "}
             <code className="rounded bg-amber-500/60 px-1.5 py-0.5 font-mono">
               ollama pull {modelRunning.requiredModel}
             </code>
@@ -81,7 +81,7 @@ export function OllamaStatusUser({
           foi encontrado.
         </p>
         <p className="mt-1 text-sm">
-          Execute no terminal:{" "}
+          Execute no terminal ou cmd do seu sistema:{" "}
           <code className="rounded bg-warn-btn-bg/20 px-1.5 py-0.5 font-mono">
             ollama pull {modelRunning.requiredModel}
           </code>

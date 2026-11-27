@@ -1,41 +1,25 @@
 import asyncio
-import json
 from typing import Optional
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import StreamingResponse
-import httpx
-import os
 
 from core.repositories.chat_history_repository import link_paper
 from core.repositories.paper_repository import (
     get_cached_analysis,
-    persist_analysis,
 )
 from database.deps import Conn
 from schemas.LiteratureReviewType import ReviewType
-from schemas.PaperDetails import PaperAnalysis
+from api.routes.ollama_verify import get_active_model
+from database.paper.persistence import _build_validated_paper, _save_extraction_records
 from services.extraction_service import extract_paper
-from services.normalize_models import _is_empty, _normalize_paper
-from services.paper_store import save_paper
+
 from utils.PDFExtractor import extract_text_from_pdf_bytes
 from utils.PDFReader import _read_pdf
+from utils.stream.stream_events import format_sse
+from utils.stream.exceptions import _format_exception_sse
 
+OLLAMA_SEMAPHORE = asyncio.Semaphore(1)
 router = APIRouter()
-
-
-def _as_dict(obj) -> dict:
-    if isinstance(obj, dict):
-        return obj
-    if hasattr(obj, "model_dump"):
-        return obj.model_dump()
-    if hasattr(obj, "dict"):
-        return obj.dict()
-    raise TypeError(f"extract_paper retornou {type(obj)!r}; esperado dict ou Pydantic")
-
-
-def format_sse(data: dict) -> str:
-    return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
-
 
 @router.post("/extract")
 async def extract_paper_stream(
@@ -45,17 +29,18 @@ async def extract_paper_stream(
     review_type: ReviewType = Form(ReviewType.INTEGRATIVE),
     thread_id: Optional[int] = Form(default=None),
     model: Optional[str] = Form(default=None),
-    max_pages: int = Form(8), 
+    max_pages: int = Form(8),
     force_refresh: bool = Form(default=False),
 ):
-    selected_model = (model or "").strip() or os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
     filename = file.filename or "unknown_paper.pdf"
 
     async def event_generator():
         try:
             yield format_sse({"status": "progress", "message": "Recebendo PDF..."})
-
             pdf_bytes = await _read_pdf(file)
+
+            if await request.is_disconnected():
+                return
 
             yield format_sse(
                 {
@@ -64,30 +49,33 @@ async def extract_paper_stream(
                 }
             )
 
-            if await request.is_disconnected():
-                return
-
             extracted_doc = await asyncio.to_thread(
                 extract_text_from_pdf_bytes, pdf_bytes, max_pages=max_pages
             )
+
+            del pdf_bytes
 
             if not extracted_doc.text.strip():
                 yield format_sse(
                     {
                         "status": "error",
+                        "code": "EMPTY_PDF_TEXT",
                         "message": "Não foi possível extrair texto legível do PDF.",
                     }
                 )
                 return
 
             paper_id = extracted_doc.content_hash
+            selected_model = await get_active_model(model)
 
+            # cache-hit
             if not force_refresh:
-                cached_paper = get_cached_analysis(conn, paper_id, review_type)
+                cached_paper = get_cached_analysis(conn, paper_id, review_type, model=selected_model)
                 if cached_paper is not None:
                     yield format_sse(
                         {
                             "status": "progress",
+                            "from_cache": True,
                             "message": "Análise encontrada no cache local SQLite",
                         }
                     )
@@ -102,38 +90,49 @@ async def extract_paper_stream(
                     )
                     return
 
-            yield format_sse(
-                {
-                    "status": "progress",
-                    "message": (
-                        f"Executando extração estruturada via IA local "
-                        f"({review_type.value})..."
-                    ),
-                }
-            )
+            # security - 1 arquivo por vez no ollama
+            if OLLAMA_SEMAPHORE.locked():
+                yield format_sse(
+                    {
+                        "status": "progress",
+                        "message": "Aguardando análise anterior finalizar no modelo local...",
+                    }
+                )
+
+            async with OLLAMA_SEMAPHORE:
+                if await request.is_disconnected():
+                    return
+
+                yield format_sse(
+                    {
+                        "status": "progress",
+                        "message": (
+                            f"Executando extração estruturada via {selected_model} "
+                            f"({review_type.value})..."
+                        ),
+                    }
+                )
+
+                result, duration_ms = await extract_paper(
+                    extracted_text=extracted_doc.text,
+                    review_type=review_type,
+                    model_name=selected_model,
+                    content_hash=paper_id,
+                    use_cache=not force_refresh,
+                )
 
             if await request.is_disconnected():
                 return
 
-            result, duration_ms = await extract_paper(
-                extracted_text=extracted_doc.text,
+            paper_obj, paper_dict, is_sparse = _build_validated_paper(
+                result,
+                paper_id=paper_id,
                 review_type=review_type,
-                model_name=selected_model,
-                content_hash=paper_id,
-                use_cache=not force_refresh,
+                fallback_title=filename,
+                metadata_year=extracted_doc.metadata_year,
             )
 
-            paper_obj = _normalize_paper(result)
-            paper_dict = _as_dict(paper_obj)
-
-            paper_dict["paper_id"] = paper_id
-            paper_dict["review_type"] = review_type.value
-            if not paper_dict.get("title"):
-                paper_dict["title"] = filename
-            if not paper_dict.get("year") and extracted_doc.metadata_year:
-                paper_dict["year"] = extracted_doc.metadata_year
-
-            if _is_empty(paper_dict):
+            if is_sparse:
                 yield format_sse(
                     {
                         "status": "progress",
@@ -144,28 +143,15 @@ async def extract_paper_stream(
                     }
                 )
 
-            paper_obj = PaperAnalysis.model_validate(paper_dict)
-            paper_entry = {
-                "id": paper_id,
-                "title": paper_obj.title or filename,
-                "authors": paper_obj.authors,
-                "year": paper_obj.year,
-                "source_filename": filename,
-                "extracted_text": extracted_doc.text,
-                "page_count": extracted_doc.total_pages,
-                "data": paper_dict,
-            }
-
-            save_paper(conn, paper_entry)
-
-            persist_analysis(
+            _save_extraction_records(
                 conn,
-                paper_obj,
-                review_type,
-                paper_id=paper_id,
+                paper_obj=paper_obj,
+                paper_dict=paper_dict,
+                extracted_doc=extracted_doc,
+                filename=filename,
+                review_type=review_type,
                 thread_id=thread_id,
-                model="local",
-                app_version="1.0.0",
+                selected_model=selected_model,
                 duration_ms=duration_ms,
             )
 
@@ -178,51 +164,8 @@ async def extract_paper_stream(
 
         except asyncio.CancelledError:
             raise
-        except ValueError as exc:
-            yield format_sse(
-                {
-                    "status": "error",
-                    "code": "INVALID_PDF",
-                    "message": str(exc),
-                    "action": "Envie um arquivo PDF com camada de texto selecionável (não apenas imagem escaneada).",
-                }
-            )
-        except httpx.ReadTimeout:
-            yield format_sse(
-                {
-                    "status": "error",
-                    "code": "OLLAMA_TIMEOUT",
-                    "message": "O modelo local demorou demais para responder.",
-                    "action": "Verifique se outro modelo pesado está carregado ou tente um artigo menor.",
-                }
-            )
-        except HTTPException as exc:
-            detail = (
-                exc.detail
-                if isinstance(exc.detail, dict)
-                else {"message": str(exc.detail)}
-            )
-            yield format_sse({"status": "error", **detail})
         except Exception as exc:
-            msg = str(exc)
-            if "11434" in msg or "Connection refused" in msg or "ConnectError" in msg:
-                yield format_sse(
-                    {
-                        "status": "error",
-                        "code": "OLLAMA_OFFLINE",
-                        "message": "Não foi possível conectar ao Ollama (porta 11434).",
-                        "action": "Inicie o Ollama neste computador e tente novamente.",
-                    }
-                )
-            else:
-                yield format_sse(
-                    {
-                        "status": "error",
-                        "code": "EXTRACTION_ERROR",
-                        "message": msg
-                        or "Ocorreu um erro inesperado durante a extração.",
-                    }
-                )
+            yield _format_exception_sse(exc)
 
     return StreamingResponse(
         event_generator(),

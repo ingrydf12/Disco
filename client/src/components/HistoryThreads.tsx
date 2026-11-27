@@ -59,7 +59,7 @@ export function HistorySidebar() {
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="shrink-0 border-t border-slate-800/80 px-3 py-3"
+          className="shrink-0 py-3"
         >
           <ModelSelector
             models={modelRunning.availableModels}

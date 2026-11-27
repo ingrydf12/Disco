@@ -1,64 +1,66 @@
 import re
 from typing import Any, List, Optional
 from pydantic import BaseModel, Field, field_validator
+from pydantic.json_schema import SkipJsonSchema
 from schemas.GenericalReviewType import ReviewType
 
 class PaperAnalysis(BaseModel):
-    paper_id: Optional[str] = Field(
-        default=None,
-        description="Internal identifier of the paper (leave null if not provided).",
-    )
-    review_type: ReviewType = Field(
-        default=ReviewType.NARRATIVE,
-        description="Literature review lens applied: narrative, investigative, or systematic.",
-    )
-    title: Optional[str] = Field(
-        default=None,
-        description="Exact title of the academic paper as printed on the first page.",
+    paper_id: SkipJsonSchema[Optional[str]] = Field(default=None)
+    review_type: SkipJsonSchema[ReviewType] = Field(default=ReviewType.NARRATIVE)
+    from_cache: SkipJsonSchema[bool] = Field(default=False)
+
+    title: str = Field(
+        ...,
+        min_length=2,
+        description="REQUIRED: Exact title of the academic paper from page 1, without '.pdf'.",
     )
     year: Optional[int] = Field(
-        default=None,
-        description="4-digit publication year (e.g., 2020). Check headers, footers, copyright lines (©), or conference dates. Return null only if completely absent.",
+        ...,
+        description="4-digit publication year from headers, footers, copyright lines (©), or arXiv ID, else null.",
     )
     authors: List[str] = Field(
-        default_factory=list,
-        description="Full names of the paper authors in order of appearance.",
+        ...,
+        min_length=1,
+        description="REQUIRED: Full names of ALL paper authors from page 1 in order of appearance (exclude affiliations and emails).",
     )
     core_methodology: str = Field(
-        default="",
-        description="HOW the study was conducted: research design, algorithms, tools, experimental setup, and validation procedure. Do NOT copy final results here.",
+        ...,
+        min_length=20,
+        description=(
+            "REQUIRED (2 to 4 concise sentences): HOW the study was conducted — research design, "
+            "models/algorithms evaluated, tools, and experimental setup. Do NOT repeat results from main_findings."
+        ),
     )
     concepts_and_keywords: List[str] = Field(
-        default_factory=list,
-        description="5 to 8 core technical concepts, methods, or domain keywords (concise noun phrases).",
+        ...,
+        min_length=3,
+        description="REQUIRED (4 to 8 items): Canonical technical concepts, tasks, or model families (concise noun phrases) for knowledge graph linking.",
     )
     datasets_used: List[str] = Field(
-        default_factory=list,
-        description="Specific datasets, benchmarks, corpora, or named software repositories evaluated (e.g., 'Qualitas Corpus', 'Apache Tomcat'). Avoid generic labels like 'GitHub repository' if project names exist.",
+        ...,
+        description="Canonical names of specific datasets, benchmarks, corpora, or repositories evaluated in the paper, or [] ONLY if none are used.",
     )
     main_findings: List[str] = Field(
-            ...,
-            min_length=1,
-            description=(
-                "REQUIRED (3 to 6 bullet points): Executive synthesis of WHAT the paper discovered, proved, or proposed. "
-                "Include concrete results, performance/energy gains, proposed architectures/taxonomies, and main conclusions from the Abstract, Results, and Conclusion. "
-                "Never return an empty list."
-            ),
-        )
-
+        ...,
+        min_length=1,
+        description=(
+            "REQUIRED (3 to 6 concise bullets): Executive synthesis of WHAT the paper discovered, proved, or proposed — "
+            "empirical results, comparative metrics, proposed architectures/taxonomies, and main conclusions."
+        ),
+    )
     limitations: List[str] = Field(
         default_factory=list,
         description=(
-            "2 to 5 concrete limitations, threats to validity, open security/scalability challenges, or scope boundaries explicitly noted by the authors. "
-            "Focus on actual technical or methodological constraints discussed in the paper."
+            "2 to 5 concrete limitations, threats to validity, open technical challenges, or scope boundaries "
+            "acknowledged by the authors."
         ),
     )
-
     referenced_foundational_work: List[str] = Field(
-        default_factory=list,
+        ...,
+        min_length=1,
         description=(
-            "4 to 8 key foundational or most-cited works from the REFERENCES SECTION, formatted as "
-            "'First Author et al. (Year). Title. Venue'. Prioritize seminal works and works directly compared in the text."
+            "REQUIRED (4 to 8 items): Key prior studies, baselines, or standards cited in the text and resolved against the References section, "
+            "formatted as 'Authors (Year). Full Paper Title. Venue/Journal'. NEVER cite the analyzed paper itself."
         ),
     )
 

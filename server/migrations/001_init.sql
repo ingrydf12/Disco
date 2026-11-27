@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS analysis_run (
     review_type TEXT NOT NULL CHECK (
         review_type IN (
             'narrative',
-            'investigative',
+            'integrative',
             'systematic'
         )
     ),
@@ -40,10 +40,12 @@ CREATE TABLE IF NOT EXISTS analysis_run (
 );
 
 -- cache
+DROP INDEX IF EXISTS idx_analysis_cache;
 CREATE INDEX IF NOT EXISTS idx_analysis_cache ON analysis_run (
     paper_id,
     review_type,
     schema_hash,
+    model,
     status,
     finished_at DESC
 );
@@ -92,7 +94,7 @@ CREATE TABLE IF NOT EXISTS chat_thread (
     review_type TEXT NOT NULL DEFAULT 'narrative' CHECK (
         review_type IN (
             'narrative',
-            'investigative',
+            'integrative',
             'systematic'
         )
     ),
@@ -152,5 +154,21 @@ AFTER INSERT ON chat_message
 BEGIN
     UPDATE chat_thread
     SET updated_at = NEW.created_at
+    WHERE id = NEW.thread_id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_ctp_touch_thread_insert
+AFTER INSERT ON chat_thread_paper
+BEGIN
+    UPDATE chat_thread
+    SET updated_at = NEW.added_at
+    WHERE id = NEW.thread_id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_ctp_touch_thread_update
+AFTER UPDATE OF run_id, added_at ON chat_thread_paper
+BEGIN
+    UPDATE chat_thread
+    SET updated_at = NEW.added_at
     WHERE id = NEW.thread_id;
 END;

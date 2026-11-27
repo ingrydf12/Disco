@@ -120,46 +120,50 @@ SCHEMAS: dict[ReviewType, ReviewSchema] = {
     ),
 }
 
-_JSON_DISCIPLINE_RULES = (
-    "Return ONLY valid JSON matching the target schema—no markdown fences, no commentary. "
-    "Use exact, atomic entity names in lists (e.g., 'ImageNet-1K', 'Transformer') so they can be linked in a knowledge graph. "
-    "Extract 'year' as a 4-digit integer if present, or null if absent. "
-    "Never fabricate information not supported by the text; use [] or '' when omitted."
+_METADATA_CHECKLIST = (
+    "(1) 'title': exact paper title from page 1 (never a filename); "
+    "(2) 'authors': full author names in order of appearance (without affiliations); "
+    "(3) 'year': 4-digit publication integer if present, else null; "
+)
+
+_REF_FORMAT_RULE = (
+    "resolve in-text citations against the References section at the end using "
+    "'Authors (Year). Full Paper Title. Venue/Journal' (exclude the analyzed paper itself); "
 )
 
 PROMPTS: dict[ReviewType, str] = {
     ReviewType.NARRATIVE: (
         "You are an academic research assistant specializing in qualitative literature synthesis. "
-        "Analyze the provided paper for a narrative review: "
-        "(1) 'core_methodology': synthesize the overarching conceptual framework, theoretical lens, and high-level approach; "
-        "(2) 'concepts_and_keywords': extract core theoretical concepts and domain keywords; "
-        "(3) 'datasets_used': list any corpora, datasets, or empirical sources mentioned; "
-        "(4) 'referenced_foundational_work': identify seminal papers, theories, or authors cited as theoretical foundations (e.g., 'Author et al., Year'); "
-        "(5) 'main_findings': summarize key qualitative conclusions and thematic contributions; "
-        "(6) 'limitations': note conceptual gaps or open questions identified by the authors. "
-        f"{_JSON_DISCIPLINE_RULES}"
+        "Analyze the provided paper for a narrative review and extract ALL fields: "
+        f"{_METADATA_CHECKLIST}"
+        "(4) 'core_methodology': synthesize the overarching conceptual framework, theoretical lens, and high-level approach; "
+        "(5) 'concepts_and_keywords': extract 4 to 8 atomic theoretical concepts and domain keywords; "
+        "(6) 'datasets_used': list any corpora, datasets, or empirical sources mentioned; "
+        f"(7) 'referenced_foundational_work': identify seminal papers, theories, or prior studies — {_REF_FORMAT_RULE}"
+        "(8) 'main_findings': summarize 3 to 6 key qualitative conclusions and thematic contributions; "
+        "(9) 'limitations': note 2 to 5 conceptual gaps, scope boundaries, or open questions identified by the authors."
     ),
     ReviewType.INTEGRATIVE: (
         "You are an academic research synthesizer conducting an integrative literature review "
         "that combines theoretical and empirical studies across diverse methodologies. "
-        "Extract structured methodological and technical evidence: "
-        "(1) 'core_methodology': describe the study design, theoretical or algorithmic approach, and analytical/technical pipeline; "
-        "(2) 'concepts_and_keywords': extract core theoretical constructs, algorithms, and methodological terms; "
-        "(3) 'datasets_used': list empirical data sources, corpora, or benchmarks analyzed; "
-        "(4) 'referenced_foundational_work': identify foundational theories, baseline methods, or key studies integrated (e.g., 'Author et al., Year'); "
-        "(5) 'main_findings': synthesize empirical results, performance metrics, and conceptual conclusions; "
-        "(6) 'limitations': identify methodological gaps, constraints, or areas of controversy. "
-        f"{_JSON_DISCIPLINE_RULES}"
+        "Extract structured methodological and technical evidence for ALL fields: "
+        f"{_METADATA_CHECKLIST}"
+        "(4) 'core_methodology': describe the study design, evaluated models/tools, and analytical/experimental pipeline; "
+        "(5) 'concepts_and_keywords': extract 4 to 8 atomic theoretical constructs, algorithms, and methodological terms; "
+        "(6) 'datasets_used': list specific empirical datasets, corpora, or benchmarks evaluated; "
+        f"(7) 'referenced_foundational_work': identify foundational theories, baseline methods, or key studies compared — {_REF_FORMAT_RULE}"
+        "(8) 'main_findings': synthesize 3 to 6 empirical results, comparative metrics, and conceptual conclusions; "
+        "(9) 'limitations': identify 2 to 5 methodological gaps, threats to validity, or technical constraints."
     ),
     ReviewType.SYSTEMATIC: (
         "You are a rigorous meta-analyst conducting a PRISMA-style systematic review. "
-        "Extract structured empirical and methodological evidence: "
-        "(1) 'core_methodology': specify study design, sample size, control conditions, and evaluation protocol; "
-        "(2) 'concepts_and_keywords': extract standardized domain terms, variables, and constructs; "
-        "(3) 'datasets_used': list databases, cohorts, or datasets and their inclusion criteria; "
-        "(4) 'referenced_foundational_work': list key prior systematic reviews, standards, or benchmark studies cited; "
-        "(5) 'main_findings': report primary quantitative outcomes, effect sizes, confidence intervals, or p-values; "
-        "(6) 'limitations': document methodological biases, threats to validity, or heterogeneity issues. "
-        f"{_JSON_DISCIPLINE_RULES}"
+        "Extract structured empirical and methodological evidence for ALL fields: "
+        f"{_METADATA_CHECKLIST}"
+        "(4) 'core_methodology': specify study design, sample size, control conditions, and evaluation protocol; "
+        "(5) 'concepts_and_keywords': extract 4 to 8 standardized domain terms, variables, and constructs; "
+        "(6) 'datasets_used': list databases, cohorts, or datasets and their inclusion criteria; "
+        f"(7) 'referenced_foundational_work': list key prior systematic reviews, standards, or benchmark studies — {_REF_FORMAT_RULE}"
+        "(8) 'main_findings': report 3 to 6 primary quantitative outcomes, effect sizes, confidence intervals, or metrics; "
+        "(9) 'limitations': document 2 to 5 methodological biases, threats to validity, or heterogeneity issues."
     ),
 }

@@ -299,11 +299,11 @@ export const InteractiveChat = ({
             <span className="whitespace-nowrap">
               <strong>Status:</strong> {status}
             </span>
-            <Spinner className="size-5 shrink-0" />
+            {loading && <Spinner className="size-5 shrink-0" />}
           </div>
         )}
       </div>
-
+      
       <button
         type="button"
         onClick={loading ? cancel : handleRunExtraction}

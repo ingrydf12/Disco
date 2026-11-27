@@ -1,15 +1,21 @@
+from functools import lru_cache
 import hashlib
 import json
 import re
 import sqlite3
 from typing import Optional
+from services.extraction_service import PROMPT_VERSION
+
 from schemas.LiteratureReviewType import ReviewType, SCHEMAS
 from schemas.PaperDetails import PaperAnalysis
 
+@lru_cache(maxsize=8)
 def schema_hash(review_type: ReviewType) -> str:
     schema = SCHEMAS[review_type]
     payload = {
         "review_type": review_type.name,
+        "prompt_version": PROMPT_VERSION,
+        "pydantic_schema": PaperAnalysis.model_json_schema(),
         "fields": {
             name: {
                 "kind": spec.kind,
@@ -19,12 +25,11 @@ def schema_hash(review_type: ReviewType) -> str:
         },
     }
     return hashlib.sha256(
-        json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()
+        json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")
     ).hexdigest()
 
 def _normalize_entity_key(value: str) -> str:
-    cleaned = re.sub(r"\s+", " ", value.strip().lower())
-    return cleaned
+    return re.sub(r"\s+", " ", value.strip().lower())
 
 def _extract_graph_entities(paper: PaperAnalysis) -> list[tuple[str, str, str]]:
     raw_groups: list[tuple[str, list[str]]] = [
@@ -32,6 +37,7 @@ def _extract_graph_entities(paper: PaperAnalysis) -> list[tuple[str, str, str]]:
         ("concept", paper.concepts_and_keywords),
         ("foundational_work", paper.referenced_foundational_work),
         ("author", paper.authors),
+        ("methodology", [paper.core_methodology] if paper.core_methodology else []),
     ]
 
     seen: set[tuple[str, str]] = set()
@@ -50,26 +56,43 @@ def _extract_graph_entities(paper: PaperAnalysis) -> list[tuple[str, str, str]]:
 
     return entities
 
-# puxa analise feita em cache (salva no AppData/Local/Nekolabs)
 def get_cached_analysis(
     conn: sqlite3.Connection,
     paper_id: str,
     review_type: ReviewType,
+    model: Optional[str] = None,
 ) -> Optional[PaperAnalysis]:
     s_hash = schema_hash(review_type)
-    row = conn.execute(
-        """
-        SELECT result_json
-        FROM analysis_run
-        WHERE paper_id = ?
-          AND review_type = ?
-          AND schema_hash = ?
-          AND status = 'ok'
-        ORDER BY finished_at DESC, id DESC
-        LIMIT 1
-        """,
-        (paper_id, review_type.value, s_hash),
-    ).fetchone()
+
+    if model:
+        row = conn.execute(
+            """
+            SELECT result_json
+            FROM analysis_run
+            WHERE paper_id = ?
+              AND review_type = ?
+              AND schema_hash = ?
+              AND model = ?
+              AND status = 'ok'
+            ORDER BY finished_at DESC, id DESC
+            LIMIT 1
+            """,
+            (paper_id, review_type.value, s_hash, model),
+        ).fetchone()
+    else:
+        row = conn.execute(
+            """
+            SELECT result_json
+            FROM analysis_run
+            WHERE paper_id = ?
+              AND review_type = ?
+              AND schema_hash = ?
+              AND status = 'ok'
+            ORDER BY finished_at DESC, id DESC
+            LIMIT 1
+            """,
+            (paper_id, review_type.value, s_hash),
+        ).fetchone()
 
     if row is None or not row["result_json"]:
         return None
@@ -156,14 +179,14 @@ def persist_analysis(
                 ],
             )
 
-        # GEMINI generated: vincula ao grupo de análise (thread) se informado
         if thread_id is not None:
             conn.execute(
                 """
                 INSERT INTO chat_thread_paper (thread_id, paper_id, run_id)
                 VALUES (?, ?, ?)
                 ON CONFLICT(thread_id, paper_id) DO UPDATE SET
-                    run_id = excluded.run_id
+                    run_id = excluded.run_id,
+                    added_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
                 """,
                 (thread_id, paper_id, run_id),
             )

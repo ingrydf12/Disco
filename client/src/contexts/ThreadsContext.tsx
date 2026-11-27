@@ -287,15 +287,27 @@ export function ThreadsProvider({ children }: { children: ReactNode }) {
 
     detailCacheRef.current.delete(threadId);
 
-    setActiveThreadId((prevActive) =>
-      prevActive === threadId ? undefined : prevActive,
-    );
+    setActiveThreadId((prevActive) => {
+      if (prevActive === threadId) {
+        setActiveThreadDetail(null);
+        return undefined;
+      }
+      return prevActive;
+    });
 
     try {
       await apiFetch(`/history/${threadId}`, {
         method: "DELETE",
       });
     } catch (err) {
+      const isNotFound =
+        err instanceof Error &&
+        (err.message.includes("404") || err.message.includes("não existe"));
+
+      if (isNotFound) {
+        return;
+      }
+
       console.error("[ThreadsContext] Erro ao excluir grupo:", err);
       setThreads(snapshot);
     }

@@ -46,10 +46,13 @@ if __name__ == "__main__":
             log_level="warning",
         )
     else:
-        # dev
+        # dev: reload only when explicitly asked, and watch ONLY source files
+        use_reload = os.getenv("DISCO_RELOAD") == "1"
         uvicorn.run(
             "main:app",
             host="127.0.0.1",
             port=port,
-            reload=True,
+            reload=use_reload,
+            reload_dirs=[os.path.dirname(os.path.abspath(__file__))],
+            reload_includes=["*.py"],
         )
