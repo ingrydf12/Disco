@@ -27,7 +27,7 @@ export function OllamaStatusUser({
           Ollama não foi detectado em segundo plano
         </div>
         <p className="text-sm leading-relaxed text-warn-text">
-          No momento, o <strong>Nekolabs</strong> faz o processamento dos seus
+          No momento, o <strong>{import.meta.env.VITE_APP_NAME}</strong> faz o processamento dos seus
           PDFs de forma completamente <strong>offline</strong> usando o{" "}
           <strong>Ollama</strong> para <strong>uso de IA Local</strong>. Para
           analisar artigos:
@@ -41,7 +41,7 @@ export function OllamaStatusUser({
             ) no terminal.
           </li>
           <li>
-            Garanta que o modelo de uso dessa versão do Nekolabs esteja baixado:{" "}
+            Garanta que o modelo de uso dessa versão do {import.meta.env.VITE_APP_NAME} esteja baixado:{" "}
             <code className="rounded bg-amber-500/60 px-1.5 py-0.5 font-mono">
               ollama pull {modelRunning.requiredModel}
             </code>

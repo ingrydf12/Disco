@@ -18,6 +18,7 @@ interface UseExtractPaperResult {
     file: File,
     reviewType: ReviewType,
     threadId?: number,
+    selectedModel?: string,
   ) => Promise<PaperAnalysis | null>;
   cancel: () => void;
   reset: () => void;
@@ -56,6 +57,7 @@ export function useExtractPaper(): UseExtractPaperResult {
       file: File,
       reviewType: ReviewType,
       threadId?: number,
+      selectedModel?: string,
     ): Promise<PaperAnalysis | null> => {
       abortRef.current?.abort();
       const controller = new AbortController();
@@ -70,6 +72,7 @@ export function useExtractPaper(): UseExtractPaperResult {
         const data = await extractPaperWithStream({
           file,
           reviewType,
+          model: selectedModel,
           threadId,
           onProgress: (msg, fromCache) => {
             if (abortRef.current === controller) {
@@ -120,7 +123,7 @@ export function useExtractPaper(): UseExtractPaperResult {
         }
       }
     },
-    [],
+    [playSound],
   );
 
   const cancel = useCallback(() => {

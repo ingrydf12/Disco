@@ -9,17 +9,30 @@ import {
 } from "react";
 import { apiFetch } from "../services/api";
 
+const STORAGE_MODEL_KEY = "disco:selected_model:v1";
+
+function readCachedModel(): string {
+  try {
+    return localStorage.getItem(STORAGE_MODEL_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
 export interface OllamaStatusState {
   ollama: "checking" | "online" | "offline";
   modelReady: boolean;
   requiredModel: string;
   activeModel: string | null;
+  availableModels: string[];
   errorDetail: string | null;
 }
 
 interface OllamaStatusContextValue {
   modelRunning: OllamaStatusState;
   isOllamaReady: boolean;
+  selectedModel: string;
+  setSelectedModel: (model: string) => void;
   recheck: () => Promise<void>;
 }
 
@@ -34,63 +47,117 @@ export function OllamaStatusProvider({
   children: ReactNode;
   defaultModel?: string;
 }) {
+  const [selectedModel, setSelectedModelState] = useState<string>(() =>
+    readCachedModel(),
+  );
+
   const [modelRunning, setStatus] = useState<OllamaStatusState>({
     ollama: "checking",
     modelReady: false,
     requiredModel: defaultModel,
     activeModel: null,
+    availableModels: [],
     errorDetail: null,
   });
 
-  const checkStatus = useCallback(async (silent = false) => {
-    if (!silent) {
-      setStatus((prev) => ({ ...prev, ollama: "checking", errorDetail: null }));
+  const setSelectedModel = useCallback((model: string) => {
+    setSelectedModelState(model);
+    try {
+      if (model) {
+        localStorage.setItem(STORAGE_MODEL_KEY, model);
+      } else {
+        localStorage.removeItem(STORAGE_MODEL_KEY);
+      }
+    } catch {
+      // ignora erro de quota no localStorage
     }
+  }, []);
 
-    let lastError = "Erro desconhecido";
-    const maxAttempts = silent ? 1 : 10;
-
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      try {
-        const res = await apiFetch("/health");
-        const data = (await res.json()) as {
-          ollama?: "online" | "offline";
-          model_ready?: boolean;
-          required_model?: string;
-          active_model?: string | null;
-        };
-
-        setStatus({
-          ollama: data.ollama ?? "offline",
-          modelReady: Boolean(data.model_ready),
-          requiredModel: data.required_model ?? defaultModel,
-          activeModel: data.active_model ?? null,
+  const checkStatus = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setStatus((prev) => ({
+          ...prev,
+          ollama: "checking",
           errorDetail: null,
-        });
-        return;
-      } catch (err) {
-        lastError = err instanceof Error ? err.message : String(err);
-        if (!silent) {
-          console.error(
-            `[OllamaStatus] Tentativa ${attempt + 1}/${maxAttempts} falhou:`,
-            lastError,
-          );
-        }
+        }));
+      }
 
-        if (attempt < maxAttempts - 1) {
-          await new Promise((r) => setTimeout(r, 1500));
+      let lastError = "Erro desconhecido";
+      const maxAttempts = silent ? 1 : 10;
+
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        try {
+          const res = await apiFetch("/health");
+          const data = (await res.json()) as {
+            ollama?: "online" | "offline";
+            model_ready?: boolean;
+            required_model?: string;
+            active_model?: string | null;
+            available_models?: string[];
+          };
+
+          const models = Array.isArray(data.available_models)
+            ? data.available_models
+            : [];
+          const resolvedRequired = data.required_model ?? defaultModel;
+
+          setStatus({
+            ollama: data.ollama ?? "offline",
+            modelReady: Boolean(data.model_ready),
+            requiredModel: resolvedRequired,
+            activeModel: data.active_model ?? null,
+            availableModels: models,
+            errorDetail: null,
+          });
+
+          setSelectedModelState((prev) => {
+            if (prev && models.includes(prev)) return prev;
+            const fallback =
+              (data.active_model && models.includes(data.active_model)
+                ? data.active_model
+                : null) ??
+              (models.includes(resolvedRequired)
+                ? resolvedRequired
+                : (models[0] ?? ""));
+
+            try {
+              if (fallback) {
+                localStorage.setItem(STORAGE_MODEL_KEY, fallback);
+              }
+            } catch {
+              // ignora erro de storage
+            }
+            return fallback;
+          });
+
+          return;
+        } catch (err) {
+          lastError = err instanceof Error ? err.message : String(err);
+          if (!silent) {
+            console.error(
+              `[OllamaStatus] Tentativa ${attempt + 1}/${maxAttempts} falhou:`,
+              lastError,
+            );
+          }
+
+          if (attempt < maxAttempts - 1) {
+            await new Promise((r) => setTimeout(r, 1500));
+          }
         }
       }
-    }
 
-    setStatus({
-      ollama: "offline",
-      modelReady: false,
-      requiredModel: defaultModel,
-      activeModel: null,
-      errorDetail: lastError,
-    });
-  }, [defaultModel]);
+      setStatus((prev) => ({
+        ollama: "offline",
+        modelReady: false,
+        requiredModel: defaultModel,
+        activeModel: null,
+        availableModels: prev.availableModels,
+        errorDetail: lastError,
+      }));
+    },
+    [defaultModel],
+  );
 
   useEffect(() => {
     void checkStatus(false);
@@ -115,9 +182,11 @@ export function OllamaStatusProvider({
       modelRunning,
       isOllamaReady:
         modelRunning.ollama === "online" && modelRunning.modelReady,
+      selectedModel,
+      setSelectedModel,
       recheck: () => checkStatus(false),
     }),
-    [modelRunning, checkStatus],
+    [modelRunning, selectedModel, setSelectedModel, checkStatus],
   );
 
   return (
