@@ -4,6 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 import httpx
+import os
 
 from core.repositories.chat_history_repository import link_paper
 from core.repositories.paper_repository import (
@@ -43,9 +44,11 @@ async def extract_paper_stream(
     file: UploadFile = File(...),
     review_type: ReviewType = Form(ReviewType.INTEGRATIVE),
     thread_id: Optional[int] = Form(default=None),
-    max_pages: int = Form(8),
+    model: Optional[str] = Form(default=None),
+    max_pages: int = Form(8), 
     force_refresh: bool = Form(default=False),
 ):
+    selected_model = (model or "").strip() or os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
     filename = file.filename or "unknown_paper.pdf"
 
     async def event_generator():
@@ -115,6 +118,7 @@ async def extract_paper_stream(
             result, duration_ms = await extract_paper(
                 extracted_text=extracted_doc.text,
                 review_type=review_type,
+                model_name=selected_model,
                 content_hash=paper_id,
                 use_cache=not force_refresh,
             )

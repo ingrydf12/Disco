@@ -24,6 +24,7 @@ function parseFrame(frame: string): StreamEvent | null {
 export interface ExtractPaperOptions {
   file: File;
   reviewType: ReviewType;
+  model?: string;
   threadId?: number;
   onProgress?: (message: string, fromCache?: boolean) => void;
   signal?: AbortSignal;
@@ -32,6 +33,7 @@ export interface ExtractPaperOptions {
 export async function extractPaperWithStream({
   file,
   reviewType,
+  model,
   threadId,
   onProgress,
   signal,
@@ -39,10 +41,15 @@ export async function extractPaperWithStream({
   const formData = new FormData();
   formData.append("file", file);
   formData.append("review_type", reviewType);
+
+  if (model) {
+    formData.append("model", model);
+  }
+
   if (threadId !== undefined) {
     formData.append("thread_id", String(threadId));
   }
-
+  
   const response = await apiFetch("/extract", {
     method: "POST",
     body: formData,

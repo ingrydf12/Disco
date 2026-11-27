@@ -5,10 +5,14 @@ import {
   useThreadsContext,
   type ThreadSummary,
 } from "../contexts/ThreadsContext";
+import { useOllamaStatusContext } from "../contexts/OllamaRunningContext";
+import { ModelSelector } from "./ModelSelector";
 
 export function HistorySidebar() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
+  const { modelRunning, isOllamaReady, selectedModel, setSelectedModel } =
+    useOllamaStatusContext();
 
   const {
     threads,
@@ -43,7 +47,6 @@ export function HistorySidebar() {
           className="fixed inset-0 z-20 bg-black/60 md:hidden"
         />
       )}
-
       <aside
         id="sidebar-history"
         aria-label="Histórico de grupos de análise"
@@ -54,6 +57,17 @@ export function HistorySidebar() {
           md:static md:w-56 md:max-w-none md:translate-x-0 md:shrink-0 lg:w-sm
         `}
       >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="shrink-0 border-t border-slate-800/80 px-3 py-3"
+        >
+          <ModelSelector
+            models={modelRunning.availableModels}
+            value={selectedModel}
+            onChange={setSelectedModel}
+            disabled={!isOllamaReady}
+          />
+        </div>
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="truncate text-sm font-semibold uppercase tracking-wider text-slate-300">
             Grupos de Análise

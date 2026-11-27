@@ -22,6 +22,7 @@ import type { PaperAnalysis } from "../types/PaperAnalysis.types";
 import { OllamaStatusUser } from "../components/OllamaStatusUser";
 import { useOllamaStatusContext } from "../contexts/OllamaRunningContext";
 import { DiscoIcon } from "../assets/disco-icon";
+import { Spinner } from "../components/ui/spinner";
 
 const DEFAULT_REVIEW_TYPE: ReviewType = "narrative";
 const MAX_FILE_SIZE_MB = 8;
@@ -54,7 +55,8 @@ export const InteractiveChat = ({
   const [loadingThread, setLoadingThread] = useState(false);
   const [selectedHistoryResult, setSelectedHistoryResult] =
     useState<PaperAnalysis | null>(null);
-  const { modelRunning, isOllamaReady, recheck } = useOllamaStatusContext();
+  const { modelRunning, isOllamaReady, selectedModel, recheck } =
+    useOllamaStatusContext();
 
   const fetchThreadDetail = useCallback(
     async (id: number, signal?: AbortSignal) => {
@@ -151,7 +153,12 @@ export const InteractiveChat = ({
       }
     }
 
-    const extracted = await run(file, reviewType, targetThreadId);
+    const extracted = await run(
+      file,
+      reviewType,
+      targetThreadId,
+      selectedModel,
+    );
     if (extracted?.paper_id) {
       setFiles([]);
       setRejection(null);
@@ -202,11 +209,13 @@ export const InteractiveChat = ({
                 <AiOutlineUpload className="size-6 text-muted-foreground" />
               </div>
               <p className="text-sm font-medium">
-                Arraste e solte arquivos aqui
+                Arraste e solte os artigos aqui
               </p>
               <p className="text-xs text-muted-foreground">
-                Ou clique para procurar (1 arquivo por vez, máx. de{" "}
-                {MAX_FILE_SIZE_MB}MB)
+                Ou clique para procurar{" "}
+                <strong>
+                  (1 arquivo por vez, máx. de {MAX_FILE_SIZE_MB}MB)
+                </strong>
               </p>
             </div>
             <FileUploadTrigger
@@ -219,7 +228,7 @@ export const InteractiveChat = ({
                   disabled={loading}
                   {...props}
                 >
-                  Navegar pelos arquivos
+                  Selecionar arquivo
                 </Button>
               )}
             />
@@ -280,6 +289,21 @@ export const InteractiveChat = ({
           </div>
         )}
       </div>
+
+      <div aria-live="polite" className="w-full">
+        {status && (
+          <div
+            role="status"
+            className="inline-flex items-center gap-2 rounded-lg p-3 text-md text-cool-white"
+          >
+            <span className="whitespace-nowrap">
+              <strong>Status:</strong> {status}
+            </span>
+            <Spinner className="size-5 shrink-0" />
+          </div>
+        )}
+      </div>
+
       <button
         type="button"
         onClick={loading ? cancel : handleRunExtraction}
@@ -287,7 +311,7 @@ export const InteractiveChat = ({
         aria-busy={loading}
         className={`w-full min-h-11 rounded-lg py-2 font-medium transition-colors hover:cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
           loading
-            ? "bg-error text-white hover:bg-red-700"
+            ? "bg-red-700 text-white hover:bg-error"
             : "bg-interactive-idle text-carbon-black"
         }`}
       >
@@ -295,19 +319,18 @@ export const InteractiveChat = ({
       </button>
       <div aria-live="polite" className="w-full">
         {error && (
-          <div role="alert" className="rounded-lg bg-error p-3 text-sm">
-            <DiscoIcon size={7.5} variant="failed" />
-            <strong>{error.title}:</strong> {error.description}
+          <div
+            role="alert"
+            className="inline-flex items-center gap-2 rounded-lg p-3 text-md bg-error text-cool-white"
+          >
+            <DiscoIcon size={24} variant="failed" />
+            <span>
+              <strong>{error.title}:</strong> {error.description}
+            </span>
           </div>
         )}
       </div>
-      <div aria-live="polite" className="w-full">
-        {status && (
-          <div role="status" className="rounded-lg bg-white p-3 text-sm">
-            <strong>Status:</strong> {status}
-          </div>
-        )}
-      </div>
+
       {displayedResult && (
         <AnalysisResult
           result={displayedResult}
