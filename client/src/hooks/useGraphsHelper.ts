@@ -9,20 +9,26 @@ import type {
 } from "sigma/types";
 import type { GraphNode, KnowledgeGraphData } from "../types/NodeGraph.types";
 
-const LINK_COLOR = "#64748b";
-const MIN_NODE_SIZE = 2;
-const MAX_NODE_SIZE = 12;
+const BASE_EDGE_COLOR = "rgba(148, 163, 184, 0.30)";
+const CLUSTER_EDGE_COLOR = "rgba(203, 213, 225, 0.45)";
+const DIMMED_EDGE_COLOR = "rgba(51, 65, 85, 0.14)";
+const ACTIVE_EDGE_FALLBACK = "#38bdf8";
+const DIMMED_NODE_COLOR = "#1e293b";
+
+const MIN_NODE_SIZE = 4;
+const MAX_NODE_SIZE = 14;
 
 export const linkEndId = (end: unknown): string =>
   typeof end === "object" && end !== null
     ? (end as { id: string }).id
     : String(end);
 
-const truncateLabel = (text: string, max = 26): string =>
+const truncateLabel = (text: string, max = 24): string =>
   text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 
 interface UseSigmaGraphOptions {
   data: KnowledgeGraphData;
+  selectedNodeId?: string | number | null;
   getNodeColor: (group: string) => string;
   onHover: (node: GraphNode | null) => void;
   onSelect: (node: GraphNode | null) => void;
@@ -30,13 +36,20 @@ interface UseSigmaGraphOptions {
 
 export function useSigmaGraph({
   data,
+  selectedNodeId = null,
   getNodeColor,
   onHover,
   onSelect,
 }: UseSigmaGraphOptions) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sigmaRef = useRef<Sigma | null>(null);
-  const hoveredNeighborsRef = useRef<Set<string> | null>(null);
+  const graphRef = useRef<Graph | null>(null);
+
+  const hoveredIdRef = useRef<string | null>(null);
+  const selectedIdRef = useRef<string | null>(
+    selectedNodeId !== null ? String(selectedNodeId) : null,
+  );
+  const activeNeighborsRef = useRef<Set<string> | null>(null);
 
   const onHoverRef = useRef(onHover);
   const onSelectRef = useRef(onSelect);
@@ -44,6 +57,29 @@ export function useSigmaGraph({
   onHoverRef.current = onHover;
   onSelectRef.current = onSelect;
   getNodeColorRef.current = getNodeColor;
+
+  const recomputeFocusSet = useCallback(() => {
+    const graph = graphRef.current;
+    const focusId = hoveredIdRef.current ?? selectedIdRef.current;
+
+    if (!graph || !focusId || !graph.hasNode(focusId)) {
+      activeNeighborsRef.current = null;
+      return;
+    }
+
+    const neighbors = new Set<string>([focusId]);
+    graph.forEachNeighbor(focusId, (neighbor) => neighbors.add(neighbor));
+    activeNeighborsRef.current = neighbors;
+  }, []);
+
+  useEffect(() => {
+    selectedIdRef.current =
+      selectedNodeId !== null && selectedNodeId !== undefined
+        ? String(selectedNodeId)
+        : null;
+    recomputeFocusSet();
+    sigmaRef.current?.refresh({ skipIndexation: true });
+  }, [selectedNodeId, recomputeFocusSet]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -54,10 +90,8 @@ export function useSigmaGraph({
       sigmaRef.current = null;
     }
 
-    hoveredNeighborsRef.current = null;
-
-    // GEMINI review: Constrói o grafo Graphology + layout ForceAtlas2
     const graph = new Graph({ multi: false });
+    graphRef.current = graph;
 
     data.nodes.forEach((n, i) => {
       const id = String(n.id);
@@ -65,11 +99,10 @@ export function useSigmaGraph({
 
       const angle = (i / Math.max(1, data.nodes.length)) * Math.PI * 2;
       graph.addNode(id, {
-        x: Math.cos(angle) * 100,
-        y: Math.sin(angle) * 100,
+        x: Math.cos(angle) * 120,
+        y: Math.sin(angle) * 120,
         size: MIN_NODE_SIZE,
         label: truncateLabel(n.name ?? ""),
-        labelColor: "#f1f5f9",
         color: getNodeColorRef.current(n.group),
         group: n.group,
         raw: n,
@@ -82,9 +115,12 @@ export function useSigmaGraph({
       if (!graph.hasNode(s) || !graph.hasNode(t) || s === t) return;
       if (graph.hasEdge(s, t)) return;
 
+      const rawWeight =
+        "weight" in l && typeof l.weight === "number" ? l.weight : 1;
+
       graph.addEdgeWithKey(`e-${i}`, s, t, {
-        size: 1.3,
-        color: LINK_COLOR,
+        size: Math.min(2.2, Math.max(0.7, rawWeight * 0.9)),
+        color: BASE_EDGE_COLOR,
       });
     });
 
@@ -105,89 +141,147 @@ export function useSigmaGraph({
     });
 
     if (graph.order > 1) {
+      const inferred = forceAtlas2.inferSettings(graph);
       forceAtlas2.assign(graph, {
-        iterations: 150,
-        settings: forceAtlas2.inferSettings(graph),
+        iterations: 180,
+        settings: {
+          ...inferred,
+          gravity: Math.max(0.4, (inferred.gravity ?? 1) * 0.65),
+          scalingRatio: (inferred.scalingRatio ?? 2) * 1.6,
+          strongGravityMode: false,
+          slowDown: 2,
+        },
       });
     }
 
+    recomputeFocusSet();
+
+    const drawCenteredOutlinedLabel = (
+      context: CanvasRenderingContext2D,
+      nodeData: PartialButFor<
+        NodeDisplayData,
+        "x" | "y" | "size" | "label" | "color"
+      >,
+      isHighlighted: boolean,
+    ) => {
+      const label = nodeData.label ?? "";
+      if (!label) return;
+
+      const fontSize = isHighlighted ? 12 : 10.5;
+      context.font = `${isHighlighted ? "700" : "500"} ${fontSize}px Inter, Segoe UI, system-ui, sans-serif`;
+      context.textAlign = "center";
+      context.textBaseline = "bottom";
+
+      const labelX = nodeData.x;
+      const labelY = nodeData.y - nodeData.size - 4;
+
+      context.lineJoin = "round";
+      context.miterLimit = 2;
+      context.lineWidth = isHighlighted ? 4 : 3.5;
+      context.strokeStyle = "rgba(9, 13, 22, 0.95)";
+      context.strokeText(label, labelX, labelY);
+
+      context.fillStyle = isHighlighted ? "#ffffff" : "#e2e8f0";
+      context.fillText(label, labelX, labelY);
+
+      context.textAlign = "start";
+      context.textBaseline = "alphabetic";
+    };
+
     const sigmaOptions = {
-      labelDensity: 0.45,
-      labelGridCellSize: 180,
-      labelRenderedSizeThreshold: 11,
-      defaultEdgeColor: LINK_COLOR,
+      labelDensity: 0.75,
+      labelGridCellSize: 130,
+      labelRenderedSizeThreshold: 6,
+      defaultEdgeColor: BASE_EDGE_COLOR,
       minCameraRatio: 0.15,
       maxCameraRatio: 3,
 
       defaultDrawNodeLabel: (
         context: CanvasRenderingContext2D,
-        data: PartialButFor<
+        nodeData: PartialButFor<
           NodeDisplayData,
           "x" | "y" | "size" | "label" | "color"
         >,
       ) => {
-        const label = data.label ?? "";
-        if (!label) return;
-
-        context.font = "500 11px Inter, Segoe UI, system-ui, sans-serif";
-        context.fillStyle = "#f1f5f9";
-        context.fillText(label, data.x + data.size + 4, data.y + 3.5);
+        drawCenteredOutlinedLabel(context, nodeData, false);
       },
 
       defaultDrawNodeHover: (
         context: CanvasRenderingContext2D,
-        data: PartialButFor<
+        nodeData: PartialButFor<
           NodeDisplayData,
           "x" | "y" | "size" | "label" | "color"
         >,
       ) => {
-        const label = data.label ?? "";
-        if (!label) return;
-
-        const size = 11;
-        context.font = `600 ${size}px Inter, Segoe UI, system-ui, sans-serif`;
-        const textWidth = context.measureText(label).width;
-        const boxX = data.x + data.size + 6;
-        const boxY = data.y - size / 2 - 4;
-        const boxW = textWidth + 12;
-        const boxH = size + 8;
-
-        context.fillStyle = "rgba(15, 23, 42, 0.95)";
         context.beginPath();
-        context.roundRect(boxX, boxY, boxW, boxH, 6);
-        context.fill();
-
-        context.strokeStyle = "rgba(148, 163, 184, 0.4)";
-        context.lineWidth = 1;
+        context.arc(nodeData.x, nodeData.y, nodeData.size + 3, 0, Math.PI * 2);
+        context.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        context.lineWidth = 1.5;
         context.stroke();
 
-        context.fillStyle = "#f8fafc";
-        context.fillText(label, boxX + 6, data.y + size / 3);
+        drawCenteredOutlinedLabel(context, nodeData, true);
       },
 
       nodeReducer: (node: string, attrs: NodeDisplayData) => {
-        const activeSet = hoveredNeighborsRef.current;
-        if (!activeSet) return attrs;
+        const activeSet = activeNeighborsRef.current;
+        const focusId = hoveredIdRef.current ?? selectedIdRef.current;
+        const isPrimaryFocus = focusId === node;
+
+        if (!activeSet) {
+          return {
+            ...attrs,
+            zIndex: 1,
+          };
+        }
+
         const isActive = activeSet.has(node);
         return {
           ...attrs,
-          color: isActive ? attrs.color : "#334155",
+          color: isActive ? attrs.color : DIMMED_NODE_COLOR,
+          size: isPrimaryFocus ? attrs.size * 1.25 : attrs.size,
           label: isActive ? attrs.label : "",
           forceLabel: isActive,
-          zIndex: isActive ? 1 : 0,
+          highlighted: isPrimaryFocus,
+          zIndex: isPrimaryFocus ? 3 : isActive ? 2 : 0,
         };
       },
 
       edgeReducer: (edge: string, attrs: EdgeDisplayData) => {
-        const activeSet = hoveredNeighborsRef.current;
-        if (!activeSet) return attrs;
+        const activeSet = activeNeighborsRef.current;
+        const focusId = hoveredIdRef.current ?? selectedIdRef.current;
+
+        if (!activeSet || !focusId) return attrs;
+
         const [s, t] = graph.extremities(edge);
-        const isActive = activeSet.has(s) && activeSet.has(t);
+        const isDirectEdge = s === focusId || t === focusId;
+        const isClusterEdge = activeSet.has(s) && activeSet.has(t);
+
+        if (isDirectEdge) {
+          const focusColor =
+            (graph.getNodeAttribute(focusId, "color") as string) ||
+            ACTIVE_EDGE_FALLBACK;
+          return {
+            ...attrs,
+            color: focusColor,
+            size: Math.max(2, (attrs.size ?? 1) * 1.5),
+            zIndex: 2,
+          };
+        }
+
+        if (isClusterEdge) {
+          return {
+            ...attrs,
+            color: CLUSTER_EDGE_COLOR,
+            size: 1,
+            zIndex: 1,
+          };
+        }
+
         return {
           ...attrs,
-          hidden: !isActive,
-          color: isActive ? "#cbd5e1" : attrs.color,
-          size: isActive ? 2 : 0.6,
+          color: DIMMED_EDGE_COLOR,
+          size: 0.6,
+          zIndex: 0,
         };
       },
     };
@@ -198,7 +292,6 @@ export function useSigmaGraph({
       sigmaOptions as ConstructorParameters<typeof Sigma>[2],
     );
 
-    // GEMINI review: Sincroniza resolução HiDPI após a montagem e em redimensionamentos
     const syncResolution = () => {
       if (!container.isConnected) return;
       if (container.clientWidth > 0 && container.clientHeight > 0) {
@@ -213,9 +306,8 @@ export function useSigmaGraph({
 
     renderer.on("enterNode", ({ node }) => {
       container.style.cursor = "pointer";
-      const neighbors = new Set<string>([node]);
-      graph.forEachNeighbor(node, (n) => neighbors.add(n));
-      hoveredNeighborsRef.current = neighbors;
+      hoveredIdRef.current = node;
+      recomputeFocusSet();
 
       onHoverRef.current(graph.getNodeAttribute(node, "raw") as GraphNode);
       renderer.refresh({ skipIndexation: true });
@@ -223,17 +315,25 @@ export function useSigmaGraph({
 
     renderer.on("leaveNode", () => {
       container.style.cursor = "grab";
-      hoveredNeighborsRef.current = null;
+      hoveredIdRef.current = null;
+      recomputeFocusSet();
+
       onHoverRef.current(null);
       renderer.refresh({ skipIndexation: true });
     });
 
     renderer.on("clickNode", ({ node }) => {
+      selectedIdRef.current = node;
+      recomputeFocusSet();
       onSelectRef.current(graph.getNodeAttribute(node, "raw") as GraphNode);
+      renderer.refresh({ skipIndexation: true });
     });
 
     renderer.on("clickStage", () => {
+      selectedIdRef.current = null;
+      recomputeFocusSet();
       onSelectRef.current(null);
+      renderer.refresh({ skipIndexation: true });
     });
 
     sigmaRef.current = renderer;
@@ -243,8 +343,9 @@ export function useSigmaGraph({
       resizeObserver.disconnect();
       renderer.kill();
       sigmaRef.current = null;
+      graphRef.current = null;
     };
-  }, [data]);
+  }, [data, recomputeFocusSet]);
 
   const zoomIn = useCallback(() => {
     sigmaRef.current?.getCamera().zoomIn({ duration: 200 });

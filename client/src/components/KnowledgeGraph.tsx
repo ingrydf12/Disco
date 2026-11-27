@@ -9,6 +9,12 @@ import {
 import { fetchKnowledgeGraph } from "../services/graphs";
 import { linkEndId, useSigmaGraph } from "../hooks/useGraphsHelper";
 import type { GraphNode, KnowledgeGraphData } from "../types/NodeGraph.types";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "./ui/tooltip";
 
 const NODE_META: Record<
   string,
@@ -127,6 +133,7 @@ export default function KnowledgeGraph({
   const { containerRef, zoomIn, zoomOut, resetCamera, exportPng } =
     useSigmaGraph({
       data: filteredData,
+      selectedNodeId: selectedNode?.id ?? null,
       getNodeColor,
       onHover: setHoveredNode,
       onSelect: setSelectedNode,
@@ -214,48 +221,85 @@ export default function KnowledgeGraph({
         className="absolute inset-0 h-full w-full cursor-grab"
       />
 
-      <div
-        role="group"
-        aria-label="Controles de zoom do grafo"
-        className="absolute right-4 bottom-4 z-10 flex flex-col gap-1.5 rounded-xl border border-slate-800/80 bg-chinese-black/90 p-1.5 shadow-lg"
-      >
-        <button
-          type="button"
-          onClick={zoomIn}
-          aria-label="Aproximar zoom"
-          title="Aproximar zoom"
-          className="flex items-center justify-center rounded-lg text-slate-200 transition hover:bg-slate-800 hover:cursor-pointer hover:text-white"
+      <TooltipProvider>
+        <div
+          role="group"
+          aria-label="Controles de zoom do grafo"
+          className="absolute right-4 bottom-4 z-10 flex flex-col gap-1.5 rounded-xl border border-slate-800/80 bg-chinese-black/90 p-1.5 shadow-lg"
         >
-          <IoAdd className="size-8" />
-        </button>
-        <button
-          type="button"
-          onClick={zoomOut}
-          aria-label="Afastar zoom"
-          title="Afastar zoom"
-          className="flex items-center justify-center rounded-lg text-slate-200 transition hover:bg-slate-800 hover:cursor-pointer hover:text-white"
-        >
-          <IoRemove className="size-8" />
-        </button>
-        <button
-          type="button"
-          onClick={resetCamera}
-          aria-label="Centralizar grafo"
-          title="Centralizar grafo"
-          className="flex items-center justify-center rounded-lg text-slate-200 transition hover:bg-slate-800 hover:cursor-pointer hover:text-white"
-        >
-          <IoContractOutline className="size-8" />
-        </button>
-        <button
-          type="button"
-          onClick={exportPng}
-          aria-label="Exportar grafo como imagem PNG"
-          title="Exportar PNG"
-          className="flex items-center justify-center rounded-lg text-slate-200 transition hover:bg-slate-800 hover:cursor-pointer hover:text-white"
-        >
-          <IoDownloadOutline className="size-8" />
-        </button>
-      </div>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={zoomIn}
+                  aria-label="Aproximar zoom"
+                  className="flex items-center justify-center rounded-lg text-slate-200 transition hover:cursor-pointer hover:bg-slate-800 hover:text-white focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none"
+                >
+                  <IoAdd className="size-8" />
+                </button>
+              }
+            ></TooltipTrigger>
+            <TooltipContent side="left" sideOffset={8}>
+              <p>Aproximar zoom</p>
+            </TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={zoomOut}
+                  aria-label="Afastar zoom"
+                  className="flex items-center justify-center rounded-lg text-slate-200 transition hover:cursor-pointer hover:bg-slate-800 hover:text-white focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none"
+                >
+                  <IoRemove className="size-8" />
+                </button>
+              }
+            ></TooltipTrigger>
+            <TooltipContent side="left" sideOffset={8}>
+              <p>Afastar zoom</p>
+            </TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={resetCamera}
+                  aria-label="Centralizar grafo"
+                  className="flex items-center justify-center rounded-lg text-slate-200 transition hover:cursor-pointer hover:bg-slate-800 hover:text-white focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none"
+                >
+                  <IoContractOutline className="size-8" />
+                </button>
+              }
+            ></TooltipTrigger>
+            <TooltipContent side="left" sideOffset={8}>
+              <p>Centralizar grafo</p>
+            </TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={exportPng}
+                  aria-label="Exportar grafo como imagem PNG"
+                  className="flex items-center justify-center rounded-lg text-slate-200 transition hover:cursor-pointer hover:bg-slate-800 hover:text-white focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none"
+                >
+                  <IoDownloadOutline className="size-8" />
+                </button>
+              }
+            ></TooltipTrigger>
+            <TooltipContent side="left" sideOffset={8}>
+              <p>Exportar PNG</p>
+            </TooltipContent>
+          </Tooltip>
+        </div>
+      </TooltipProvider>
 
       {hoveredNode && !selectedNode && (
         <div className="pointer-events-none absolute bottom-4 left-4 z-10 max-w-xs rounded-lg border border-slate-700/80 bg-chinese-black/95 p-3 text-xs text-slate-200 shadow-xl">
