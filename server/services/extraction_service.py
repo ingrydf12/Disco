@@ -85,7 +85,8 @@ async def extract_paper(
             return cached.model_copy(deep=True), 0
 
     fitted_text = _trim_at_line_boundary(extracted_text, MAX_INPUT_CHARS)
-    llm = await get_structured_llm(model_name=active_model)
+
+    resolved_model, llm = await get_structured_llm(model_name=active_model, num_ctx=8192)
     chain = _EXTRACTION_PROMPT | llm
 
     started_at = time.perf_counter()
@@ -93,7 +94,7 @@ async def extract_paper(
 
     for attempt in range(2):
         try:
-            raw = await asyncio.wait_for(
+            response = await asyncio.wait_for(
                 chain.ainvoke(
                     {
                         "system_instructions": _SYSTEM_PROMPTS[review_type],
@@ -102,7 +103,17 @@ async def extract_paper(
                 ),
                 timeout=LLM_TIMEOUT_S,
             )
-            paper = _normalize_paper(PaperAnalysis.model_validate(raw))
+
+            if response.get("parsing_error") is not None:
+                raise response["parsing_error"]
+
+            parsed = response.get("parsed")
+            if parsed is None:
+                raise ValueError("Retorno estruturado vazio do LLM.")
+
+            paper = _normalize_paper(
+                parsed if isinstance(parsed, PaperAnalysis) else PaperAnalysis.model_validate(parsed)
+            )
 
             if _is_empty(paper):
                 last_error = "resultado vazio"
@@ -112,7 +123,7 @@ async def extract_paper(
             log.info(
                 "Extracted [%s | %s] %d ms (attempt %d)",
                 review_type.value,
-                active_model,
+                resolved_model,
                 elapsed_ms,
                 attempt + 1,
             )
@@ -121,9 +132,15 @@ async def extract_paper(
                 _put_in_memory_cache(cache_key, paper.model_copy(deep=True))
             return paper, elapsed_ms
 
-        except (ValidationError, asyncio.TimeoutError) as exc:
+        except (ValidationError, asyncio.TimeoutError, ValueError) as exc:
             last_error = exc
             log.warning("Attempt %d failed: %s", attempt + 1, type(exc).__name__)
+
+    if isinstance(last_error, ValidationError):
+        log.warning("ValidationError no PaperAnalysis: %s", last_error.errors())
+        raise ExtractionError(
+            f"Falha na validação da extração: {last_error.errors()[0]['loc']} -> {last_error.errors()[0]['msg']}"
+        ) from last_error
 
     raise ExtractionError(
         "Não foi possível extrair uma análise válida do paper."

@@ -189,8 +189,8 @@ export const InteractiveChat = ({
       <div
         className={
           !isOllamaReady
-            ? "pointer-events-none w-full opacity-50 cursor-not-allowed"
-            : "size-full"
+            ? "pointer-events-none w-full opacity-40 cursor-not-allowed space-y-1"
+            : "size-full space-y-1"
         }
       >
         <FileUpload
@@ -261,13 +261,13 @@ export const InteractiveChat = ({
             ))}
           </FileUploadList>
         </FileUpload>
-      </div>
 
-      <SelectReviewType
-        value={reviewType}
-        onChange={setReviewType}
-        disabled={loading}
-      />
+        <SelectReviewType
+          value={reviewType}
+          onChange={setReviewType}
+          disabled={loading}
+        />
+      </div>
 
       <div aria-live="polite" className="w-full max-w-xl space-y-2">
         {rejection && (
@@ -296,14 +296,12 @@ export const InteractiveChat = ({
             role="status"
             className="inline-flex items-center gap-2 rounded-lg p-3 text-md text-cool-white"
           >
-            <span className="whitespace-nowrap">
-              <strong>Status:</strong> {status}
-            </span>
+            <span className="whitespace-nowrap">{status}</span>
             {loading && <Spinner className="size-5 shrink-0" />}
           </div>
         )}
       </div>
-      
+
       <button
         type="button"
         onClick={loading ? cancel : handleRunExtraction}
@@ -343,7 +341,7 @@ export const InteractiveChat = ({
             limitations: "Limitações",
             datasets_used: "Datasets",
             authors: "Autores",
-            referenced_foundational_work: "Trabalhos base",
+            referenced_foundational_work: "Referências",
           }}
           longForm={[
             "core_methodology",

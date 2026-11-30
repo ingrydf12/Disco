@@ -36,7 +36,7 @@ const NODE_META: Record<
     dotClass: "bg-emerald-500",
   },
   reference: {
-    label: "Referência Base",
+    label: "Referências",
     color: "#f59e0b",
     dotClass: "bg-amber-500",
   },
@@ -130,7 +130,7 @@ export default function KnowledgeGraph({
     [],
   );
 
-  const { containerRef, zoomIn, zoomOut, resetCamera, exportPng } =
+  const { containerRef, zoomIn, zoomOut, resetCamera, exportPng, isExporting } =
     useSigmaGraph({
       data: filteredData,
       selectedNodeId: selectedNode?.id ?? null,
@@ -225,7 +225,7 @@ export default function KnowledgeGraph({
         <div
           role="group"
           aria-label="Controles de zoom do grafo"
-          className="absolute right-4 bottom-4 z-10 flex flex-col gap-1.5 rounded-xl border border-slate-800/80 bg-chinese-black/90 p-1.5 shadow-lg"
+          className="absolute left-1/2 -translate-x-1/2 bottom-4 z-10 flex flex-row gap-1.5 rounded-xl border border-slate-800/80 bg-chinese-black/90 p-1.5 shadow-lg"
         >
           <Tooltip>
             <TooltipTrigger
@@ -287,15 +287,23 @@ export default function KnowledgeGraph({
                 <button
                   type="button"
                   onClick={exportPng}
+                  disabled={isExporting}
+                  aria-busy={isExporting}
                   aria-label="Exportar grafo como imagem PNG"
-                  className="flex items-center justify-center rounded-lg text-slate-200 transition hover:cursor-pointer hover:bg-slate-800 hover:text-white focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none"
+                  className={`flex items-center justify-center rounded-lg text-slate-200 transition focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none ${
+                    isExporting
+                      ? "cursor-wait opacity-70"
+                      : "hover:cursor-pointer hover:bg-slate-800 hover:text-white"
+                  }`}
                 >
-                  <IoDownloadOutline className="size-8" />
+                  <IoDownloadOutline
+                    className={`size-8 ${isExporting ? "animate-pulse" : ""}`}
+                  />
                 </button>
               }
             ></TooltipTrigger>
             <TooltipContent side="left" sideOffset={8}>
-              <p>Exportar PNG</p>
+              <p>{isExporting ? "Exportando..." : "Exportar PNG"}</p>
             </TooltipContent>
           </Tooltip>
         </div>
@@ -361,7 +369,7 @@ export default function KnowledgeGraph({
             <button
               type="button"
               onClick={() => setSelectedNode(null)}
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-300 transition hover:bg-slate-800 hover:text-white"
+              className="flex items-center justify-center rounded-lg text-slate-300 transition hover:cursor-pointer hover:bg-slate-800 hover:text-white"
               aria-label="Fechar painel de detalhes"
             >
               <AiFillCloseSquare className="size-6" />

@@ -127,8 +127,11 @@ _METADATA_CHECKLIST = (
 )
 
 _REF_FORMAT_RULE = (
-    "resolve in-text citations against the References section at the end using "
-    "'Authors (Year). Full Paper Title. Venue/Journal' (exclude the analyzed paper itself); "
+    "choose up to 8 important works cited in the paper. "
+    "For each, COPY its entry from the REFERENCES block. "
+    "Write all authors exactly as printed (never use 'et al.' unless the entry does). "
+    "Format: 'Authors (Year). Title. Venue'. "
+    "If it is not in REFERENCES, skip it. "
 )
 
 PROMPTS: dict[ReviewType, str] = {

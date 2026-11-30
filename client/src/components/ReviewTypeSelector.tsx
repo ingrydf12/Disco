@@ -104,7 +104,7 @@ export function SelectReviewType({
   };
 
   return (
-    <div className="flex flex-col w-full space-y-2">
+    <div className="flex flex-col w-full space-y-2 py-5">
       <h2 className="text-sm font-medium text-cool-white">Tipo de revisão</h2>
 
       <div ref={rootRef} className="relative inline-block w-full">

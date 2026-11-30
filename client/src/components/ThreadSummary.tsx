@@ -76,7 +76,7 @@ export function ThreadSummaryCard({
       {papers.length === 0 ? (
         <p className="text-sm text-ink-muted">
           Este grupo ainda está vazio. Envie um PDF abaixo para começar a
-          revisão.
+          revisão ou espere finalizar a análise atual para ver o resumo aqui.
         </p>
       ) : (
         <>
@@ -104,7 +104,7 @@ export function ThreadSummaryCard({
 
           <div className="space-y-2">
             <p className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
-              Artigos (clique para rever o resumo)
+              Artigos analisados (clique para rever o resumo)
             </p>
             <ul className="space-y-2">
               {papers.map((item) => {

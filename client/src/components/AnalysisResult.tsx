@@ -198,13 +198,13 @@ export function AnalysisResult({
           >
             {copied ? (
               <>
-                <IoCheckmark className="size-4 text-emerald-400" />
+                <IoCheckmark className="size-4" />
                 <span className="hidden sm:inline">Copiado</span>
               </>
             ) : (
               <>
                 <IoCopyOutline className="size-4" />
-                <span className="hidden sm:inline">Copiar</span>
+                <span className="hidden sm:inline">Copiar como markdown</span>
               </>
             )}
           </button>

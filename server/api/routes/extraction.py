@@ -107,8 +107,8 @@ async def extract_paper_stream(
                     {
                         "status": "progress",
                         "message": (
-                            f"Executando extração estruturada via {selected_model} "
-                            f"({review_type.value})..."
+                            f"Executando extração estruturada usando {selected_model} "
+                            f"- Tipo de revisão: [{review_type.value}]"
                         ),
                     }
                 )

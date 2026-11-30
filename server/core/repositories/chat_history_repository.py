@@ -18,12 +18,10 @@ _SELECT_THREAD_SUMMARY = """
     LEFT JOIN chat_thread_paper ctp ON ctp.thread_id = t.id
 """
 
-
 def _serialize_thread_row(row: sqlite3.Row) -> dict[str, Any]:
     item = dict(row)
     item["archived"] = bool(item["archived"])
     return item
-
 
 def _fetch_thread_summary(
     conn: sqlite3.Connection,
@@ -40,7 +38,6 @@ def _fetch_thread_summary(
     if row is None:
         raise KeyError(f"thread {thread_id} não encontrada")
     return _serialize_thread_row(row)
-
 
 def create_thread(
     conn: sqlite3.Connection,
@@ -60,7 +57,6 @@ def create_thread(
         thread_id = int(cur.lastrowid)
 
     return _fetch_thread_summary(conn, thread_id)
-
 
 def append_message(
     conn: sqlite3.Connection,
@@ -98,7 +94,6 @@ def append_message(
             ),
         )
     return int(cur.lastrowid)
-
 
 def load_thread(conn: sqlite3.Connection, thread_id: int) -> dict[str, Any]:
     row = conn.execute(
@@ -182,7 +177,6 @@ def load_thread(conn: sqlite3.Connection, thread_id: int) -> dict[str, Any]:
         "papers": papers_summary,
     }
 
-
 def list_threads(
     conn: sqlite3.Connection,
     include_archived: bool = False,
@@ -195,7 +189,6 @@ def list_threads(
         ORDER BY t.updated_at DESC, t.id DESC
         """).fetchall()
     return [_serialize_thread_row(r) for r in rows]
-
 
 def link_paper(
     conn: sqlite3.Connection,
@@ -230,7 +223,6 @@ def link_paper(
             (thread_id, paper_id, resolved_run_id),
         )
 
-
 def rename_thread(
     conn: sqlite3.Connection,
     thread_id: int,
@@ -253,7 +245,6 @@ def rename_thread(
             raise KeyError(f"thread {thread_id} não encontrada")
 
     return _fetch_thread_summary(conn, thread_id)
-
 
 def delete_thread(
     conn: sqlite3.Connection,

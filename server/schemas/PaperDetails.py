@@ -20,12 +20,11 @@ class PaperAnalysis(BaseModel):
     )
     authors: List[str] = Field(
         ...,
-        min_length=1,
         description="REQUIRED: Full names of ALL paper authors from page 1 in order of appearance (exclude affiliations and emails).",
     )
     core_methodology: str = Field(
         ...,
-        min_length=20,
+        min_length=5,
         description=(
             "REQUIRED (2 to 4 concise sentences): HOW the study was conducted — research design, "
             "models/algorithms evaluated, tools, and experimental setup. Do NOT repeat results from main_findings."
@@ -33,7 +32,6 @@ class PaperAnalysis(BaseModel):
     )
     concepts_and_keywords: List[str] = Field(
         ...,
-        min_length=3,
         description="REQUIRED (4 to 8 items): Canonical technical concepts, tasks, or model families (concise noun phrases) for knowledge graph linking.",
     )
     datasets_used: List[str] = Field(
@@ -49,7 +47,7 @@ class PaperAnalysis(BaseModel):
         ),
     )
     limitations: List[str] = Field(
-        default_factory=list,
+        ...,
         description=(
             "2 to 5 concrete limitations, threats to validity, open technical challenges, or scope boundaries "
             "acknowledged by the authors."
@@ -57,7 +55,6 @@ class PaperAnalysis(BaseModel):
     )
     referenced_foundational_work: List[str] = Field(
         ...,
-        min_length=1,
         description=(
             "REQUIRED (4 to 8 items): Key prior studies, baselines, or standards cited in the text and resolved against the References section, "
             "formatted as 'Authors (Year). Full Paper Title. Venue/Journal'. NEVER cite the analyzed paper itself."

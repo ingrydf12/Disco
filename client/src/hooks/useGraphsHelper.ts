@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Graph from "graphology";
 import forceAtlas2 from "graphology-layout-forceatlas2";
 import Sigma from "sigma";
@@ -9,9 +9,9 @@ import type {
 } from "sigma/types";
 import type { GraphNode, KnowledgeGraphData } from "../types/NodeGraph.types";
 
-const BASE_EDGE_COLOR = "rgba(148, 163, 184, 0.30)";
-const CLUSTER_EDGE_COLOR = "rgba(203, 213, 225, 0.45)";
-const DIMMED_EDGE_COLOR = "rgba(51, 65, 85, 0.14)";
+const BASE_EDGE_COLOR = "rgba(192, 201, 214, 0.51)";
+const CLUSTER_EDGE_COLOR = "rgba(203, 213, 225, 0.7)";
+const DIMMED_EDGE_COLOR = "rgba(99, 113, 133, 0.69)";
 const ACTIVE_EDGE_FALLBACK = "#38bdf8";
 const DIMMED_NODE_COLOR = "#1e293b";
 
@@ -44,6 +44,7 @@ export function useSigmaGraph({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sigmaRef = useRef<Sigma | null>(null);
   const graphRef = useRef<Graph | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
 
   const hoveredIdRef = useRef<string | null>(null);
   const selectedIdRef = useRef<string | null>(
@@ -305,7 +306,7 @@ export function useSigmaGraph({
     resizeObserver.observe(container);
 
     renderer.on("enterNode", ({ node }) => {
-      container.style.cursor = "pointer";
+      renderer.getMouseCaptor().container.style.cursor = "pointer";
       hoveredIdRef.current = node;
       recomputeFocusSet();
 
@@ -314,7 +315,7 @@ export function useSigmaGraph({
     });
 
     renderer.on("leaveNode", () => {
-      container.style.cursor = "grab";
+      renderer.getMouseCaptor().container.style.cursor = "grab";
       hoveredIdRef.current = null;
       recomputeFocusSet();
 
@@ -359,38 +360,78 @@ export function useSigmaGraph({
     sigmaRef.current?.getCamera().reset({ duration: 200 });
   }, []);
 
-  const exportPng = useCallback(() => {
+  const exportPng = useCallback(async () => {
+    if (isExporting) return;
+
     const renderer = sigmaRef.current;
     const container = containerRef.current;
     if (!renderer || !container) return;
 
-    renderer.refresh();
+    setIsExporting(true);
+    document.body.style.cursor = "wait";
 
-    const canvases = container.querySelectorAll("canvas");
-    if (canvases.length === 0) return;
+    try {
+      renderer.refresh();
 
-    const width = canvases[0].width;
-    const height = canvases[0].height;
+      const canvases = container.querySelectorAll("canvas");
+      if (canvases.length === 0) return;
 
-    const out = document.createElement("canvas");
-    out.width = width;
-    out.height = height;
+      const width = canvases[0].width;
+      const height = canvases[0].height;
 
-    const ctx = out.getContext("2d");
-    if (!ctx) return;
+      const out = document.createElement("canvas");
+      out.width = width;
+      out.height = height;
 
-    ctx.fillStyle = "#090d16";
-    ctx.fillRect(0, 0, width, height);
+      const ctx = out.getContext("2d");
+      if (!ctx) return;
 
-    canvases.forEach((layer) => {
-      ctx.drawImage(layer, 0, 0, width, height);
-    });
+      ctx.fillStyle = "#434b5c";
+      ctx.fillRect(0, 0, width, height);
 
-    const link = document.createElement("a");
-    link.download = `nekolabs-grafo-${Date.now()}.png`;
-    link.href = out.toDataURL("image/png");
-    link.click();
-  }, []);
+      canvases.forEach((layer) => {
+        ctx.drawImage(layer, 0, 0, width, height);
+      });
+
+      const fileName = `disco-grafo-${Date.now()}.png`;
+      const blob = await new Promise<Blob | null>((resolve) =>
+        out.toBlob(resolve, "image/png"),
+      );
+      if (!blob) return;
+
+      if ("showSaveFilePicker" in window) {
+        try {
+          const handle = await (window as any).showSaveFilePicker({
+            suggestedName: fileName,
+            types: [
+              {
+                description: "Imagem PNG",
+                accept: { "image/png": [".png"] },
+              },
+            ],
+          });
+
+          const writable = await handle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          return;
+        } catch (err: any) {
+          if (err.name === "AbortError") return;
+          console.error("Erro ao salvar arquivo:", err);
+        }
+      }
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.download = fileName;
+      link.href = url;
+      link.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      document.body.style.cursor = "";
+      setIsExporting(false);
+    }
+  }, [isExporting]);
 
   return {
     containerRef,
@@ -399,5 +440,6 @@ export function useSigmaGraph({
     zoomOut,
     resetCamera,
     exportPng,
+    isExporting
   };
 }

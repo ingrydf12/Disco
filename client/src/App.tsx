@@ -8,8 +8,8 @@ import { HistorySidebar } from "./components/HistoryThreads";
 import { useThreadsContext } from "./contexts/ThreadsContext";
 
 const tabs = [
-  { id: "upload", label: "Analisar Artigos" },
-  { id: "graph", label: "Visualizar Grafos" },
+  { id: "upload", label: "Analisar artigos" },
+  { id: "graph", label: "Visualizar conexões" },
 ] as const;
 
 type TabId = (typeof tabs)[number]["id"];
